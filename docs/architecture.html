@@ -122,7 +122,7 @@
     <section class="layer" aria-labelledby="l2">
       <div class="layer-head"><div class="layer-title" id="l2"><span class="layer-no">2</span>Hosting and delivery</div><span class="layer-note">Free tier only</span></div>
       <div class="grid">
-        <div class="box"><div class="box-top"><b>Render web service</b><span class="pill inactive">Inactive</span></div><p><code>render.yaml</code> ready; start command <code>npm start</code>. Switches to Live once the group deploys it. Sleeps after 15 min idle.</p></div>
+        <div class="box"><div class="box-top"><b>Render web service</b><span class="pill live">Live</span></div><p>Free plan from <code>render.yaml</code>; start command <code>npm start</code>; redeploys on every merge to <code>main</code>. Sleeps after 15 min idle.</p></div>
         <div class="box"><div class="box-top"><b>GitHub repository</b><span class="pill live">Live</span></div><p><code>kainomer/alisto-tanod-blotter</code>: feature branches and pull requests merged by a teammate; Render deploys from <code>main</code>.</p></div>
         <div class="box"><div class="box-top"><b>OpenStreetMap tile servers</b><span class="pill live">Live</span></div><p>Map tiles loaded by Leaflet in the browser (allowed in the Content Security Policy).</p></div>
         <div class="box"><div class="box-top"><b>Auto-seed on boot</b><span class="pill sim">Simulated</span></div><p>Render's free disk is temporary, so an empty database is refilled with made-up sample data at start-up.</p></div>
@@ -197,8 +197,8 @@
     <div class="pipeline">
       <div class="step"><h3>Local development</h3><p><code>npm run dev</code> on localhost:3000, restarts on save. <code>npm test</code> before every push.</p><span class="pill live">Live</span></div>
       <div class="step"><h3>GitHub</h3><p>Feature branches, pull requests reviewed and merged by a teammate into <code>main</code>.</p><span class="pill live">Live</span></div>
-      <div class="step"><h3>Render build</h3><p>Runs <code>npm start</code>: <code>prestart</code> runs <code>npm install</code>, then <code>node src/server.js</code>.</p><span class="pill inactive">Inactive</span></div>
-      <div class="step"><h3>Live URL</h3><p>https://&lt;group-app&gt;.onrender.com. Open it a few minutes before presenting (cold start).</p><span class="pill planned">Planned</span></div>
+      <div class="step"><h3>Render build</h3><p>Runs <code>npm start</code>: <code>prestart</code> runs <code>npm install</code>, then <code>node src/server.js</code>.</p><span class="pill live">Live</span></div>
+      <div class="step"><h3>Live URL</h3><p><a href="https://bolasi-tanod-blotter.onrender.com">bolasi-tanod-blotter.onrender.com</a>. Open it a few minutes before presenting (cold start).</p><span class="pill live">Live</span></div>
     </div>
 
     <h2>Key runtime flows</h2>

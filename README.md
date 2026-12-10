@@ -2,7 +2,7 @@
 
 A Node.js web system that replaces the paper blotter book and patrol logbook of the Barangay Peacekeeping Action Team (tanods) of **Barangay Bolasi, San Fabian, Pangasinan**.
 
-**Live URL:** `https://<your-app>.onrender.com` (add after deploying, see [Deployment](#13-deployment))
+**Live URL:** https://bolasi-tanod-blotter.onrender.com (Render free tier: the first visit after 15 idle minutes takes about a minute)
 **Case study:** ELEC3 CS-15 · Pangasinan State University · BSIT IV · SY 2026-2027
 
 ![Node.js 22.13+](https://img.shields.io/badge/Node.js-22.13%2B-339933) ![Express 5](https://img.shields.io/badge/Express-5-000000) ![SQLite](https://img.shields.io/badge/SQLite-node%3Asqlite-003B57) ![Tests](https://img.shields.io/badge/tests-node%3Atest-informational)
@@ -410,7 +410,7 @@ Each test file runs in its own process with an in-memory database, so tests neve
 
 ## 13. Deployment
 
-**Platform:** Render free web service (`render.yaml`, no cost).
+**Platform:** Render free web service (`render.yaml`, no cost), live at https://bolasi-tanod-blotter.onrender.com and redeployed automatically on every merge to `main`.
 
 1. Push the repository to GitHub.
 2. On https://render.com: **New → Blueprint**, pick the repository. `render.yaml` creates the service (start command `npm start`, health check `/api/health`, a generated `SESSION_SECRET`).
