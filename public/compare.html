@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>AI Slop vs. Engineered · ALISTO Bolasi</title>
+  <link rel="icon" href="/img/alisto/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/img/alisto/app-icon.png">
+  <style>
+    :root { --bg:#f6f4ef; --surface:#fff; --surface-2:#f1efe8; --ink:#16202e; --muted:#5b6573; --line:#dcd8cc; --navy:#253f63; --amber:#b45309; --bad:#be123c; --bad-bg:#ffe4e6; --good:#047857; --good-bg:#d1fae5;
+      --font:"Public Sans Variable",ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif; --mono:ui-monospace,Menlo,Consolas,monospace; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#0d1219; --surface:#141b25; --surface-2:#1b2430; --ink:#e5e9f0; --muted:#9aa5b4; --line:#2a3442; --navy:#85a3c8; --amber:#fbbf24; --bad:#fda4af; --bad-bg:#4c0519; --good:#6ee7b7; --good-bg:#063a2b; } }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 var(--font); }
+    a { color: var(--navy); }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 20px 64px; }
+    .eyebrow { font-size:12px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--amber); margin:0; }
+    h1 { font-size: clamp(26px,4vw,34px); margin: 6px 0 8px; line-height:1.15; }
+    h2 { font-size: 20px; margin: 40px 0 6px; }
+    .lead, .sub { color: var(--muted); max-width: 80ch; margin: 0 0 14px; }
+    .pair { display:grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    figure { margin:0; background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+    figure img { display:block; width:100%; height:auto; border-bottom:1px solid var(--line); }
+    figcaption { padding: 10px 14px; font-size: 13px; color: var(--muted); }
+    .tag { display:inline-block; font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; padding:2px 8px; border-radius:999px; margin-right:6px; }
+    .tag.bad { color:var(--bad); background:var(--bad-bg); } .tag.good { color:var(--good); background:var(--good-bg); }
+    .phones { display:grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .phones figure img { max-height: 520px; object-fit: cover; object-position: top; }
+    table { width:100%; border-collapse: collapse; background:var(--surface); border:1px solid var(--line); font-size:14px; }
+    th, td { text-align:left; vertical-align:top; padding:10px 12px; border-bottom:1px solid var(--line); }
+    th { background:var(--surface-2); font-size:12px; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); }
+    td:first-child { font-weight:700; white-space:nowrap; }
+    .scroll { overflow-x:auto; border-radius: 12px; }
+    pre { background: var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px; overflow-x:auto; font: 12.5px/1.5 var(--mono); }
+    .score { display:flex; flex-wrap:wrap; gap:12px; margin: 8px 0 16px; }
+    .score div { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:12px 16px; min-width: 220px; }
+    .score b { font-size: 28px; display:block; }
+    .back { display:inline-block; margin-bottom:18px; font-size:13px; font-weight:600; }
+    @media (max-width: 860px) { .pair { grid-template-columns: 1fr; } .phones { grid-template-columns: 1fr 1fr; } td:first-child { white-space: normal; } }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <a class="back" href="/dashboard">&larr; Back to the system</a>
+    <p class="eyebrow">ELEC3 section 8</p>
+    <h1>AI slop vs. the engineered system</h1>
+    <p class="lead">The "slop" version was generated from one short prompt and accepted without review: <em>"make a barangay tanod blotter system in node express sqlite with a nice dashboard and a form to add incidents"</em>. It lives in <code>ai-slop/</code> in the repository and is never deployed. The engineered version is the system you are using now. Same screen size, same feature: the main screen and filing a blotter entry.</p>
+
+    <h2>Main screen, desktop (1366 px)</h2>
+    <div class="pair">
+      <figure><img src="/img/compare/slop-main-desktop.jpg" alt="AI slop main screen: purple gradient, rocket emoji headline, fake statistics such as 1,234 incidents and 99.9 percent resolved." loading="lazy"><figcaption><span class="tag bad">Before</span>Marketing hero, fake numbers (1,234 incidents, 99.9%), nav links that go nowhere, nothing a tanod needs at a glance.</figcaption></figure>
+      <figure><img src="/img/compare/eng-main-desktop.jpg" alt="Engineered dashboard: real counts for the month, six-month chart, recent entries and patrols on duty." loading="lazy"><figcaption><span class="tag good">After</span>Real counts from the database, chart of the last 6 months, recent entries and patrols on duty, all clickable.</figcaption></figure>
+    </div>
+
+    <h2>Feature: filing a blotter entry, desktop</h2>
+    <div class="pair">
+      <figure><img src="/img/compare/slop-form-desktop.jpg" alt="AI slop incident form: low-contrast inputs on purple, no labels, free-text date field." loading="lazy"><figcaption><span class="tag bad">Before</span>No labels, date typed as free text, no purok or parties, low contrast, "Submit" shows a success alert even when saving fails.</figcaption></figure>
+      <figure><img src="/img/compare/eng-form-desktop.jpg" alt="Engineered form after pressing Save on an empty form: every required field shows a red message under it." loading="lazy"><figcaption><span class="tag good">After</span>Labelled fields, date picker, purok, map pin, parties, and clear messages under each field (shown here after pressing Save on an empty form).</figcaption></figure>
+    </div>
+
+    <h2>Phone (390 px)</h2>
+    <div class="phones">
+      <figure><img src="/img/compare/slop-main-phone.jpg" alt="AI slop on a phone: navigation overflows, cards cut off at the edge." loading="lazy"><figcaption><span class="tag bad">Before</span>Nav overflows, cards cut off.</figcaption></figure>
+      <figure><img src="/img/compare/slop-form-phone.jpg" alt="AI slop form on a phone: fixed 900 pixel section causes sideways scrolling." loading="lazy"><figcaption><span class="tag bad">Before</span>Fixed 900 px width, sideways scrolling.</figcaption></figure>
+      <figure><img src="/img/compare/eng-main-phone.jpg" alt="Engineered dashboard on a phone: compact top bar, two-column stat cards." loading="lazy"><figcaption><span class="tag good">After</span>Top bar with menu, cards stack.</figcaption></figure>
+      <figure><img src="/img/compare/eng-form-phone.jpg" alt="Engineered form on a phone: single column with error messages under fields." loading="lazy"><figcaption><span class="tag good">After</span>One column, big touch targets.</figcaption></figure>
+    </div>
+
+    <h2>Proof with tests</h2>
+    <p class="sub">The same 9 checks for "file a blotter entry" (<code>test-support/blotterContract.js</code>) run against both apps with <code>npm run test:slop</code>.</p>
+    <div class="score">
+      <div><span class="tag good">Engineered</span><b>9 / 9 pass</b></div>
+      <div><span class="tag bad">AI slop</span><b>0 / 9 pass</b></div>
+    </div>
+    <pre>  ✖ 1. security: rejects a request from someone who is not logged in (401)
+  ✖ 2. creates a valid entry with status 201 and a blotter number
+  ✖ 3. validation: empty narrative is rejected with 400 and an error message
+  ✖ 4. validation: an incident date in the future is rejected (400)
+  ✖ 5. validation: an entry without a complainant is rejected (400)
+  ✖ 6. a record that does not exist returns 404 with a JSON error
+  ✖ 7. security: SQL injection in the search box does not dump or break the table
+  ✖ 8. roles: a tanod cannot delete blotter entries (403)
+  ✖ 9. errors never leak stack traces to the browser</pre>
+
+    <h2>Comparison table</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th scope="col">Area</th><th scope="col">AI slop (ai-slop/)</th><th scope="col">Engineered (src/, public/)</th></tr></thead>
+        <tbody>
+          <tr><td>Code structure</td><td>One 90-line <code>server.js</code>: routes, SQL and seed data mixed together.</td><td>routes → controllers → services → db, plus middleware, validators and utils modules (ES Modules).</td></tr>
+          <tr><td>Readability</td><td>Single-letter variables, no comments, inline <code>onclick</code> handlers.</td><td>Named functions per rule (<code>checkTransition</code>, <code>membersProblem</code>), comments explaining why.</td></tr>
+          <tr><td>Validation</td><td>None. Empty titles, future dates and missing complainants are saved.</td><td>Schema validation on every POST/PUT/PATCH, field-level messages, the same checks in the browser and server.</td></tr>
+          <tr><td>Error handling</td><td>Always HTTP 200; stack traces sent to the browser; weather call crashes the request when offline.</td><td>Custom error classes, one error middleware, consistent <code>{"error"}</code> JSON, 400/401/403/404/409/415/502 used correctly.</td></tr>
+          <tr><td>Security</td><td>Hard-coded <code>ADMIN_PASSWORD</code> and <code>SECRET</code>, plain-text passwords, SQL injection, no login on any route, XSS through <code>innerHTML</code>.</td><td>scrypt password hashes, signed httpOnly cookies, role checks, prepared statements, helmet CSP, output escaping, login rate limit, secrets in <code>.env</code>.</td></tr>
+          <tr><td>Accessibility</td><td>Placeholder-only inputs, white text on light purple (fails contrast), emoji as content.</td><td>Labels on every field, skip link, focus outlines, <code>aria-live</code> results, error text linked to fields, WCAG AA colors, works by keyboard.</td></tr>
+          <tr><td>Responsiveness</td><td>Fixed 900 px sections and 56 px headline; sideways scrolling on phones.</td><td>Mobile-first layout, drawer menu, tables turn into cards under 768 px.</td></tr>
+          <tr><td>Performance</td><td>Loads every incident with no paging; re-renders by reloading the page.</td><td>Paged API (15 per page), SQL indexes, cached PSGC and Nominatim answers, debounced search.</td></tr>
+          <tr><td>Tests</td><td>None.</td><td>164 tests with <code>node:test</code> + Supertest: rules, async success and failure, endpoints, mocked external APIs.</td></tr>
+          <tr><td>Documentation</td><td>None.</td><td>README with all 16 sections, endpoint table, architecture page, inline JSDoc.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</body>
+</html>

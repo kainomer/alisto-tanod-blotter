@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Barangay Bolasi, San Fabian, Pangasinan: tanod incident blotter and patrol log.">
+  <title>Dashboard · ALISTO Bolasi</title>
+  <link rel="icon" href="/img/alisto/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/img/alisto/app-icon.png">
+  <link rel="stylesheet" href="/vendor/fonts/wght.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/theme.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <div class="app-shell min-h-dvh lg:pl-64">
+    <aside id="sidebar" class="no-print fixed inset-y-0 left-0 z-40 w-64 -translate-x-full overflow-y-auto bg-civic-900 transition-transform duration-200 lg:translate-x-0" aria-label="Sidebar"></aside>
+    <div id="nav-backdrop" class="fixed inset-0 z-30 bg-slate-950/50 lg:hidden" hidden></div>
+    <header id="topbar" class="no-print sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-slate-200 bg-paper/90 px-4 backdrop-blur lg:hidden dark:border-night-3 dark:bg-night/90"></header>
+    <main id="main" class="mx-auto w-full max-w-7xl px-4 py-4 sm:px-6 lg:px-8 lg:py-5" tabindex="-1">
+      <div class="no-print mb-4 hidden items-center justify-between gap-4 lg:flex">
+        <form action="/incidents" method="get" role="search" class="relative w-full min-w-0 max-w-md">
+          <label for="top-search" class="sr-only">Search the blotter</label>
+          <svg class="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-civic-900" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="top-search" name="q" type="search" class="h-11 w-full rounded-full border border-[#e9e1cc] bg-white pl-11 pr-4 text-sm text-civic-900 shadow-[0_1px_2px_rgb(3_32_76/0.05)] placeholder:text-slate-500 focus:border-civic-500 focus:ring-2 focus:ring-civic-500/20 focus:outline-none dark:border-night-3 dark:bg-night-2 dark:text-slate-100" placeholder="Search blotter entries, names, places...">
+        </form>
+        <div class="flex items-center gap-5">
+          <div id="clock" class="dash-clock" role="img" aria-label="Philippine time">
+            <svg class="size-11 shrink-0" viewBox="0 0 40 40" aria-hidden="true">
+              <circle cx="20" cy="20" r="18.5" class="fill-civic-900 dark:fill-night-3" />
+              <circle cx="20" cy="20" r="18.5" fill="none" stroke="#D4AF37" stroke-width="1.5" />
+              <g stroke="#D4AF37" stroke-linecap="round"><line x1="20" y1="3.6" x2="20" y2="6.6" transform="rotate(0 20 20)" stroke-width="1.6"/><line x1="20" y1="4.2" x2="20" y2="5.8" transform="rotate(30 20 20)" stroke-width="1"/><line x1="20" y1="4.2" x2="20" y2="5.8" transform="rotate(60 20 20)" stroke-width="1"/><line x1="20" y1="3.6" x2="20" y2="6.6" transform="rotate(90 20 20)" stroke-width="1.6"/><line x1="20" y1="4.2" x2="20" y2="5.8" transform="rotate(120 20 20)" stroke-width="1"/><line x1="20" y1="4.2" x2="20" y2="5.8" transform="rotate(150 20 20)" stroke-width="1"/><line x1="20" y1="3.6" x2="20" y2="6.6" transform="rotate(180 20 20)" stroke-width="1.6"/><line x1="20" y1="4.2" x2="20" y2="5.8" transform="rotate(210 20 20)" stroke-width="1"/><line x1="20" y1="4.2" x2="20" y2="5.8" transform="rotate(240 20 20)" stroke-width="1"/><line x1="20" y1="3.6" x2="20" y2="6.6" transform="rotate(270 20 20)" stroke-width="1.6"/><line x1="20" y1="4.2" x2="20" y2="5.8" transform="rotate(300 20 20)" stroke-width="1"/><line x1="20" y1="4.2" x2="20" y2="5.8" transform="rotate(330 20 20)" stroke-width="1"/></g>
+              <line data-hand="h" x1="20" y1="21.5" x2="20" y2="11.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round" />
+              <line data-hand="m" x1="20" y1="22" x2="20" y2="7.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round" />
+              <line data-hand="s" x1="20" y1="23.5" x2="20" y2="6" stroke="#D4AF37" stroke-width="0.9" stroke-linecap="round" />
+              <circle cx="20" cy="20" r="1.6" fill="#D4AF37" />
+            </svg>
+            <span class="leading-tight">
+              <span class="block text-lg font-extrabold tabular-nums tracking-tight text-civic-900 dark:text-white" data-clock-time>--:--:--</span>
+              <span class="hidden text-xs font-medium text-slate-600 xl:block dark:text-slate-400" data-clock-date></span>
+            </span>
+          </div>
+          <div id="dash-user" class="flex items-center gap-3"></div>
+        </div>
+      </div>
+
+      <section class="reveal relative overflow-hidden rounded-3xl bg-[#f1f2f0] shadow-[0_10px_30px_-18px_rgb(3_32_76/0.45)] dark:bg-night-2" aria-labelledby="greeting" style="--i:0">
+        <img src="/img/alisto/hero-hall.jpg" alt="" class="absolute inset-y-0 right-0 hidden h-full w-[70%] object-cover object-[70%_70%] sm:block dark:brightness-[.6] dark:saturate-[.8]">
+        <div class="absolute inset-0 hidden bg-gradient-to-r from-[#eef0ef] from-30% via-[#eef0ef]/50 via-42% to-transparent to-56% sm:block dark:from-night-2 dark:via-night-2/70"></div>
+        <div class="relative max-w-xl px-6 pb-20 pt-6 sm:px-8 sm:pb-[4.5rem] sm:pt-7">
+          <p class="eyebrow" id="role-line">Barangay Bolasi, San Fabian</p>
+          <h1 class="mt-1 text-3xl font-extrabold tracking-tight text-civic-900 lg:text-[2.1rem] dark:text-white" id="greeting">Dashboard</h1>
+          <p class="mt-1 text-base text-civic-900 sm:text-lg dark:text-civic-100">A safer and more peaceful barangay, together.</p>
+          <p class="mt-1 text-sm text-civic-700 dark:text-civic-200" id="dash-sub">Loading today&#39;s numbers...</p>
+        </div>
+      </section>
+
+      <section id="stats" class="relative -mt-14 grid grid-cols-1 gap-4 px-2 sm:grid-cols-2 sm:px-4 xl:grid-cols-4" aria-label="Summary numbers">
+        <div class="card card-body"><div class="skeleton h-4 w-24"></div><div class="skeleton mt-3 h-8 w-12"></div></div>
+        <div class="card card-body"><div class="skeleton h-4 w-24"></div><div class="skeleton mt-3 h-8 w-12"></div></div>
+        <div class="card card-body"><div class="skeleton h-4 w-24"></div><div class="skeleton mt-3 h-8 w-12"></div></div>
+        <div class="card card-body"><div class="skeleton h-4 w-24"></div><div class="skeleton mt-3 h-8 w-12"></div></div>
+      </section>
+
+      <div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-4">
+        <section class="reveal card flex min-w-0 flex-col lg:col-span-2" aria-labelledby="trend-title" style="--i:5">
+          <div class="card-head border-b-0 pb-0">
+            <h2 class="card-title" id="trend-title">Reports overview</h2>
+            <a class="rounded-lg border border-[#e9e1cc] px-3 py-1 text-xs font-semibold text-civic-900 hover:bg-warm dark:border-night-3 dark:text-civic-200" href="/reports">Monthly report</a>
+          </div>
+          <div class="flex items-center justify-center gap-5 pt-1 text-xs font-medium text-civic-900 dark:text-civic-100" aria-hidden="true">
+            <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-civic-900 dark:bg-civic-300"></span>Blotter reports</span>
+            <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-amber-400"></span>Patrols done</span>
+          </div>
+          <div class="card-body flex-1 pt-2">
+            <div class="relative h-52"><canvas id="trend-chart" role="img" aria-label="Line chart of blotter reports and patrols per month, last 6 months"></canvas></div>
+            <table class="sr-only" id="trend-table"></table>
+          </div>
+        </section>
+        <section class="reveal card card-lift" aria-labelledby="quick-title" style="--i:6">
+          <div class="card-head border-b-0 pb-1"><h2 class="card-title" id="quick-title">Quick actions</h2></div>
+          <div class="card-body space-y-2.5 pt-2" id="quick-actions"></div>
+        </section>
+        <section class="reveal card card-lift" aria-labelledby="activity-title" style="--i:7">
+          <div class="card-head border-b-0 pb-1">
+            <h2 class="card-title" id="activity-title">Recent activity</h2>
+            <a id="activity-all" class="text-xs font-semibold text-civic-900 hover:underline dark:text-civic-300" href="/incidents">View all &rarr;</a>
+          </div>
+          <div id="activity"></div>
+        </section>
+      </div>
+
+      <div class="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-5">
+        <section class="reveal card card-lift lg:col-span-2" aria-labelledby="security-title" style="--i:8">
+          <div class="card-head border-b-0 pb-1">
+            <h2 class="card-title flex items-center gap-2" id="security-title"><svg class="size-5 text-civic-900 dark:text-civic-200" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5zm-1.2 13.6-3.4-3.4 1.4-1.4 2 2 4.6-4.6 1.4 1.4z"/></svg>Barangay security status</h2>
+            <span class="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-civic-900 dark:text-civic-100" id="security-note"></span>
+          </div>
+          <div class="card-body grid grid-cols-2 gap-3 pb-3 pt-1 sm:grid-cols-4" id="security"></div>
+        </section>
+        <figure id="quote-banner" class="reveal relative aspect-[1156/282] overflow-hidden rounded-2xl shadow-[0_10px_30px_-18px_rgb(3_32_76/0.7)] self-center lg:col-span-3" style="--i:9">
+          <img src="/img/alisto/quote-banner.jpg" alt="“Sa pagkakaisa, mas ligtas ang ating barangay.” ALISTO, Barangay Safety and Incident Management System" class="absolute inset-0 size-full object-cover object-center">
+        </figure>
+      </div>
+      <section class="reveal card card-lift mt-5" aria-labelledby="lupon-title" style="--i:10" id="lupon-card" hidden>
+        <div class="card-head border-b-0 pb-1">
+          <h2 class="card-title" id="lupon-title">Lupon deadlines and hearings</h2>
+          <a class="text-xs font-semibold text-civic-900 hover:underline dark:text-civic-300" href="/incidents?status=under_mediation">All in mediation &rarr;</a>
+        </div>
+        <div class="card-body grid gap-6 pt-2 lg:grid-cols-[3fr_2fr]" id="lupon"></div>
+      </section>
+    </main>
+  </div>
+  <script src="/vendor/chart.js/chart.umd.min.js"></script>
+  <script type="module" src="/js/pages/dashboard.js"></script>
+</body>
+</html>

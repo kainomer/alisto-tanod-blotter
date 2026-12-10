@@ -1,0 +1,342 @@
+{
+  "source": "PSA PSGC via psgc.gitlab.io, saved 2026-12-05 as an offline fallback",
+  "provinces": {
+    "015500000": {
+      "name": "Pangasinan",
+      "municipalities": [
+        {
+          "code": "015501000",
+          "name": "Agno"
+        },
+        {
+          "code": "015502000",
+          "name": "Aguilar"
+        },
+        {
+          "code": "015504000",
+          "name": "Alcala"
+        },
+        {
+          "code": "015505000",
+          "name": "Anda"
+        },
+        {
+          "code": "015506000",
+          "name": "Asingan"
+        },
+        {
+          "code": "015507000",
+          "name": "Balungao"
+        },
+        {
+          "code": "015508000",
+          "name": "Bani"
+        },
+        {
+          "code": "015509000",
+          "name": "Basista"
+        },
+        {
+          "code": "015510000",
+          "name": "Bautista"
+        },
+        {
+          "code": "015511000",
+          "name": "Bayambang"
+        },
+        {
+          "code": "015512000",
+          "name": "Binalonan"
+        },
+        {
+          "code": "015513000",
+          "name": "Binmaley"
+        },
+        {
+          "code": "015514000",
+          "name": "Bolinao"
+        },
+        {
+          "code": "015515000",
+          "name": "Bugallon"
+        },
+        {
+          "code": "015516000",
+          "name": "Burgos"
+        },
+        {
+          "code": "015517000",
+          "name": "Calasiao"
+        },
+        {
+          "code": "015503000",
+          "name": "City of Alaminos"
+        },
+        {
+          "code": "015518000",
+          "name": "City of Dagupan"
+        },
+        {
+          "code": "015532000",
+          "name": "City of San Carlos"
+        },
+        {
+          "code": "015546000",
+          "name": "City of Urdaneta"
+        },
+        {
+          "code": "015519000",
+          "name": "Dasol"
+        },
+        {
+          "code": "015520000",
+          "name": "Infanta"
+        },
+        {
+          "code": "015521000",
+          "name": "Labrador"
+        },
+        {
+          "code": "015548000",
+          "name": "Laoac"
+        },
+        {
+          "code": "015522000",
+          "name": "Lingayen"
+        },
+        {
+          "code": "015523000",
+          "name": "Mabini"
+        },
+        {
+          "code": "015524000",
+          "name": "Malasiqui"
+        },
+        {
+          "code": "015525000",
+          "name": "Manaoag"
+        },
+        {
+          "code": "015526000",
+          "name": "Mangaldan"
+        },
+        {
+          "code": "015527000",
+          "name": "Mangatarem"
+        },
+        {
+          "code": "015528000",
+          "name": "Mapandan"
+        },
+        {
+          "code": "015529000",
+          "name": "Natividad"
+        },
+        {
+          "code": "015530000",
+          "name": "Pozorrubio"
+        },
+        {
+          "code": "015531000",
+          "name": "Rosales"
+        },
+        {
+          "code": "015533000",
+          "name": "San Fabian"
+        },
+        {
+          "code": "015534000",
+          "name": "San Jacinto"
+        },
+        {
+          "code": "015535000",
+          "name": "San Manuel"
+        },
+        {
+          "code": "015536000",
+          "name": "San Nicolas"
+        },
+        {
+          "code": "015537000",
+          "name": "San Quintin"
+        },
+        {
+          "code": "015538000",
+          "name": "Santa Barbara"
+        },
+        {
+          "code": "015539000",
+          "name": "Santa Maria"
+        },
+        {
+          "code": "015540000",
+          "name": "Santo Tomas"
+        },
+        {
+          "code": "015541000",
+          "name": "Sison"
+        },
+        {
+          "code": "015542000",
+          "name": "Sual"
+        },
+        {
+          "code": "015543000",
+          "name": "Tayug"
+        },
+        {
+          "code": "015544000",
+          "name": "Umingan"
+        },
+        {
+          "code": "015545000",
+          "name": "Urbiztondo"
+        },
+        {
+          "code": "015547000",
+          "name": "Villasis"
+        }
+      ]
+    }
+  },
+  "barangays": {
+    "015533000": [
+      {
+        "code": "015533031",
+        "name": "Alacan"
+      },
+      {
+        "code": "015533001",
+        "name": "Ambalangan-Dalin"
+      },
+      {
+        "code": "015533002",
+        "name": "Angio"
+      },
+      {
+        "code": "015533003",
+        "name": "Anonang"
+      },
+      {
+        "code": "015533004",
+        "name": "Aramal"
+      },
+      {
+        "code": "015533006",
+        "name": "Bigbiga"
+      },
+      {
+        "code": "015533007",
+        "name": "Binday"
+      },
+      {
+        "code": "015533008",
+        "name": "Bolaoen"
+      },
+      {
+        "code": "015533009",
+        "name": "Bolasi"
+      },
+      {
+        "code": "015533032",
+        "name": "Cabaruan"
+      },
+      {
+        "code": "015533010",
+        "name": "Cayanga"
+      },
+      {
+        "code": "015533028",
+        "name": "Colisao"
+      },
+      {
+        "code": "015533011",
+        "name": "Gomot"
+      },
+      {
+        "code": "015533012",
+        "name": "Inmalog"
+      },
+      {
+        "code": "015533033",
+        "name": "Inmalog Norte"
+      },
+      {
+        "code": "015533013",
+        "name": "Lekep-Butao"
+      },
+      {
+        "code": "015533027",
+        "name": "Lipit-Tomeeng"
+      },
+      {
+        "code": "015533014",
+        "name": "Longos"
+      },
+      {
+        "code": "015533035",
+        "name": "Longos Proper"
+      },
+      {
+        "code": "015533034",
+        "name": "Longos-Amangonan-Parac-Parac Fabrica"
+      },
+      {
+        "code": "015533015",
+        "name": "Mabilao"
+      },
+      {
+        "code": "015533016",
+        "name": "Nibaliw Central"
+      },
+      {
+        "code": "015533017",
+        "name": "Nibaliw East"
+      },
+      {
+        "code": "015533018",
+        "name": "Nibaliw Magliba"
+      },
+      {
+        "code": "015533029",
+        "name": "Nibaliw Narvarte"
+      },
+      {
+        "code": "015533030",
+        "name": "Nibaliw Vidal"
+      },
+      {
+        "code": "015533019",
+        "name": "Palapad"
+      },
+      {
+        "code": "015533020",
+        "name": "Poblacion"
+      },
+      {
+        "code": "015533021",
+        "name": "Rabon"
+      },
+      {
+        "code": "015533022",
+        "name": "Sagud-Bahley"
+      },
+      {
+        "code": "015533023",
+        "name": "Sobol"
+      },
+      {
+        "code": "015533024",
+        "name": "Tempra-Guilig"
+      },
+      {
+        "code": "015533036",
+        "name": "Tiblong"
+      },
+      {
+        "code": "015533025",
+        "name": "Tocok"
+      }
+    ]
+  }
+}

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Barangay Bolasi, San Fabian, Pangasinan: tanod incident blotter and patrol log.">
+  <title>Monthly reports · ALISTO Bolasi</title>
+  <link rel="icon" href="/img/alisto/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/img/alisto/app-icon.png">
+  <link rel="stylesheet" href="/vendor/fonts/wght.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/theme.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <div class="app-shell min-h-dvh lg:pl-64">
+    <aside id="sidebar" class="no-print fixed inset-y-0 left-0 z-40 w-64 -translate-x-full overflow-y-auto bg-civic-900 transition-transform duration-200 lg:translate-x-0" aria-label="Sidebar"></aside>
+    <div id="nav-backdrop" class="fixed inset-0 z-30 bg-slate-950/50 lg:hidden" hidden></div>
+    <header id="topbar" class="no-print sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-slate-200 bg-paper/90 px-4 backdrop-blur lg:hidden dark:border-night-3 dark:bg-night/90"></header>
+    <main id="main" class="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8" tabindex="-1">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="eyebrow">Monthly incident summary</p>
+          <h1 class="page-title" id="report-title">Monthly report</h1>
+          <p class="page-sub" id="report-sub">Totals by category, purok and status, plus patrol hours.</p>
+        </div>
+        <form id="month-form" class="no-print flex flex-wrap items-end gap-2">
+          <div><label class="label" for="month">Month</label><input class="input" id="month" name="month" type="month" required></div>
+          <button type="button" class="btn btn-secondary" id="print-btn">Print</button>
+          <details class="download-menu" id="download-menu" hidden>
+            <summary class="btn btn-primary">
+              <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>
+              Download report
+              <svg class="download-caret size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </summary>
+            <div class="download-list" role="menu">
+              <a role="menuitem" data-format="pdf" href="#"><span class="download-badge bg-rose-600">PDF</span><span><b>PDF document</b><small>Ready to print or sign</small></span></a>
+              <a role="menuitem" data-format="docx" href="#"><span class="download-badge bg-blue-600">DOC</span><span><b>Word document</b><small>Edit in Microsoft Word or Google Docs</small></span></a>
+              <a role="menuitem" data-format="xlsx" href="#"><span class="download-badge bg-emerald-600">XLS</span><span><b>Excel workbook</b><small>Summary, entries and breakdowns in sheets</small></span></a>
+              <a role="menuitem" data-format="csv" href="#"><span class="download-badge bg-slate-500">CSV</span><span><b>CSV file</b><small>Plain list of the month's entries</small></span></a>
+              <a role="menuitem" data-format="view" href="#" target="_blank" rel="noopener"><span class="download-badge bg-civic-800">VIEW</span><span><b>Open PDF in a new tab</b><small>Preview before downloading</small></span></a>
+            </div>
+          </details>
+        </form>
+      </div>
+      <div id="report-root" class="mt-6" aria-live="polite"></div>
+    </main>
+  </div>
+  <script src="/vendor/chart.js/chart.umd.min.js"></script>
+  <script type="module" src="/js/pages/reports.js"></script>
+</body>
+</html>

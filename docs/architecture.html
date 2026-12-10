@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>System Architecture · ALISTO Bolasi</title>
+  <link rel="icon" href="/img/alisto/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/img/alisto/app-icon.png">
+  <style>
+    :root {
+      --bg: #f6f4ef; --surface: #ffffff; --surface-2: #f1efe8; --ink: #16202e; --muted: #5b6573; --line: #dcd8cc;
+      --navy: #253f63; --amber: #b45309; --amber-bg: #fef3c7;
+      --live: #047857; --live-bg: #d1fae5; --inactive: #92400e; --inactive-bg: #fef3c7;
+      --sim: #6d28d9; --sim-bg: #ede9fe; --planned: #475569; --planned-bg: #e2e8f0;
+      --font: "Public Sans Variable", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1219; --surface: #141b25; --surface-2: #1b2430; --ink: #e5e9f0; --muted: #9aa5b4; --line: #2a3442;
+        --navy: #85a3c8; --amber: #fbbf24; --amber-bg: #3b2a0a;
+        --live: #6ee7b7; --live-bg: #063a2b; --inactive: #fcd34d; --inactive-bg: #3b2a0a;
+        --sim: #c4b5fd; --sim-bg: #2e1f5c; --planned: #cbd5e1; --planned-bg: #263241;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font); }
+    a { color: var(--navy); }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
+    header.top { border-bottom: 1px solid var(--line); padding-bottom: 24px; }
+    .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--amber); margin: 0; }
+    h1 { font-size: clamp(26px, 4vw, 36px); line-height: 1.15; margin: 6px 0 10px; letter-spacing: -.01em; }
+    h2 { font-size: 20px; margin: 40px 0 6px; }
+    h3 { font-size: 15px; margin: 0 0 8px; }
+    .lead { max-width: 75ch; color: var(--muted); margin: 0; }
+    .meta { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 14px; font-size: 13px; color: var(--muted); }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .live { color: var(--live); background: var(--live-bg); }
+    .inactive { color: var(--inactive); background: var(--inactive-bg); }
+    .sim { color: var(--sim); background: var(--sim-bg); }
+    .planned { color: var(--planned); background: var(--planned-bg); }
+    .sub { color: var(--muted); margin: 0 0 16px; }
+
+    .layer { border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 16px; }
+    .layer-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 12px; }
+    .layer-title { font-weight: 800; font-size: 15px; display: flex; align-items: center; gap: 10px; }
+    .layer-no { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--navy); color: var(--surface); font-size: 13px; }
+    .layer-note { font-size: 13px; color: var(--muted); }
+    .grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+    .box { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+    .box-top { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
+    .box b { font-size: 14px; }
+    .box p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+    code, .mono { font-family: var(--mono); font-size: 12.5px; }
+    .connector { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 8px 0; color: var(--muted); font-size: 12.5px; font-family: var(--mono); }
+    .connector::before, .connector::after { content: ""; flex: 0 0 2px; height: 22px; background: var(--line); }
+    .connector span { border: 1px dashed var(--line); border-radius: 999px; padding: 2px 12px; background: var(--bg); }
+
+    .pipeline { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; counter-reset: step; }
+    .step { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+    .step::before { counter-increment: step; content: counter(step); position: absolute; top: -10px; left: 12px; background: var(--amber); color: #111; font-weight: 800; font-size: 12px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; }
+    .step p { margin: 6px 0 8px; font-size: 13px; color: var(--muted); }
+
+    .flows { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .flow { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+    .flow ol { margin: 8px 0 0; padding-left: 20px; }
+    .flow li { margin: 6px 0; font-size: 14px; }
+    .flow li code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+
+    table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 14px; }
+    th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { background: var(--surface-2); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+    tr:last-child td { border-bottom: 0; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+    .card ul { margin: 6px 0 0; padding-left: 18px; }
+    .card li { margin: 4px 0; font-size: 14px; }
+    footer { margin-top: 48px; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; }
+    .back { display: inline-block; margin-bottom: 18px; font-size: 13px; font-weight: 600; }
+
+    @media (max-width: 860px) {
+      .pipeline, .flows, .two { grid-template-columns: 1fr; }
+      .table-scroll { overflow-x: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <a class="back" href="/dashboard">&larr; Back to the system</a>
+    <header class="top">
+      <p class="eyebrow">ELEC3 Case Study CS-15 · System Architecture</p>
+      <h1>Barangay Bolasi Tanod Incident Blotter and Patrol Log</h1>
+      <p class="lead">A Node.js web system for Barangay Bolasi, San Fabian, Pangasinan. Tanods record incidents (category, location, parties) and patrol rounds on their phones instead of a paper logbook. The barangay secretary and captain move each case from <em>filed</em> to <em>under mediation</em>, then to <em>settled</em>, <em>endorsed to police</em> or <em>dismissed</em>, search records by date and purok, and print a monthly incident summary. One Express server serves both the pages and its own REST API under <code>/api</code>, backed by SQLite.</p>
+      <div class="meta">
+        <span>Runtime: Node.js 22.13+ LTS (ES Modules)</span><span>Framework: Express 5</span><span>Database: SQLite (built-in node:sqlite)</span><span>Host: Render free web service</span>
+      </div>
+      <div class="legend" aria-label="Status legend">
+        <span class="pill live">Live: built and running</span>
+        <span class="pill inactive">Inactive: set up, not switched on</span>
+        <span class="pill sim">Simulated: sample or stand-in</span>
+        <span class="pill planned">Planned: not built yet</span>
+      </div>
+    </header>
+
+    <h2>Layered architecture</h2>
+    <p class="sub">Top to bottom, from the people who use the system down to the outside services. The label between two layers says how they talk to each other.</p>
+
+    <section class="layer" aria-labelledby="l1">
+      <div class="layer-head"><div class="layer-title" id="l1"><span class="layer-no">1</span>Users</div><span class="layer-note">3 roles, at least 20 sample accounts each</span></div>
+      <div class="grid">
+        <div class="box"><div class="box-top"><b>Barangay Tanod</b><span class="pill live">Live</span></div><p>Files blotter entries, schedules and runs patrols, logs rounds. Edits own entries while still filed.</p></div>
+        <div class="box"><div class="box-top"><b>Barangay Secretary</b><span class="pill live">Live</span></div><p>Moves cases to mediation and settlement, manages patrol roster, downloads CSV/PDF reports.</p></div>
+        <div class="box"><div class="box-top"><b>Barangay Captain</b><span class="pill live">Live</span></div><p>Everything the secretary does, plus endorse to police, dismiss, delete, approve and manage user accounts, audit trail.</p></div>
+        <div class="box"><div class="box-top"><b>New tanod (visitor)</b><span class="pill live">Live</span></div><p>Self-registers. Account stays <em>pending</em> until the captain approves it.</p></div>
+      </div>
+    </section>
+    <div class="connector"><span>HTTPS · browser (phone or PC)</span></div>
+
+    <section class="layer" aria-labelledby="l2">
+      <div class="layer-head"><div class="layer-title" id="l2"><span class="layer-no">2</span>Hosting and delivery</div><span class="layer-note">Free tier only</span></div>
+      <div class="grid">
+        <div class="box"><div class="box-top"><b>Render web service</b><span class="pill inactive">Inactive</span></div><p><code>render.yaml</code> ready; start command <code>npm start</code>. Switches to Live once the group deploys it. Sleeps after 15 min idle.</p></div>
+        <div class="box"><div class="box-top"><b>GitHub repository</b><span class="pill inactive">Inactive</span></div><p>Source, feature branches and pull requests; Render auto-deploys from <code>main</code>.</p></div>
+        <div class="box"><div class="box-top"><b>OpenStreetMap tile servers</b><span class="pill live">Live</span></div><p>Map tiles loaded by Leaflet in the browser (allowed in the Content Security Policy).</p></div>
+        <div class="box"><div class="box-top"><b>Auto-seed on boot</b><span class="pill sim">Simulated</span></div><p>Render's free disk is temporary, so an empty database is refilled with made-up sample data at start-up.</p></div>
+      </div>
+    </section>
+    <div class="connector"><span>HTML · CSS · ES module JavaScript</span></div>
+
+    <section class="layer" aria-labelledby="l3">
+      <div class="layer-head"><div class="layer-title" id="l3"><span class="layer-no">3</span>Frontend (public/)</div><span class="layer-note">Multi-page, no framework, Tailwind CSS 4</span></div>
+      <div class="grid">
+        <div class="box"><div class="box-top"><b>Login and register</b><span class="pill live">Live</span></div><p><code>/login</code>, <code>/register</code> with field-level validation messages.</p></div>
+        <div class="box"><div class="box-top"><b>Dashboard</b><span class="pill live">Live</span></div><p>Month numbers, 6-month chart (Chart.js), recent entries, patrols on duty.</p></div>
+        <div class="box"><div class="box-top"><b>Incident blotter</b><span class="pill live">Live</span></div><p>Search by date, purok, category, status; entry form with parties, map pin, PSGC address helper.</p></div>
+        <div class="box"><div class="box-top"><b>Patrol log</b><span class="pill live">Live</span></div><p>Schedule shifts, start/complete, time-stamped log entries.</p></div>
+        <div class="box"><div class="box-top"><b>Incident map</b><span class="pill live">Live</span></div><p>Leaflet + OpenStreetMap pins colored by case status.</p></div>
+        <div class="box"><div class="box-top"><b>Monthly reports</b><span class="pill live">Live</span></div><p>Summary by category, purok and status; print, CSV, PDF.</p></div>
+        <div class="box"><div class="box-top"><b>Users, audit trail</b><span class="pill live">Live</span></div><p>Captain-only pages for approvals and the activity log.</p></div>
+        <div class="box"><div class="box-top"><b>core.js</b><span class="pill live">Live</span></div><p>Shared <code>api()</code> fetch wrapper, HTML escaping, toasts, dialogs, form errors.</p></div>
+      </div>
+    </section>
+    <div class="connector"><span>fetch() · JSON over HTTPS · httpOnly session cookie</span></div>
+
+    <section class="layer" aria-labelledby="l4">
+      <div class="layer-head"><div class="layer-title" id="l4"><span class="layer-no">4</span>Backend (src/)</div><span class="layer-note">Express 5 · routes → controllers → services → db</span></div>
+      <div class="grid">
+        <div class="box"><div class="box-top"><b>server.js / app.js</b><span class="pill live">Live</span></div><p>Reads <code>PORT</code>, auto-seeds, builds the app, mounts pages and <code>/api</code>.</p></div>
+        <div class="box"><div class="box-top"><b>Middleware</b><span class="pill live">Live</span></div><p><code>helmet</code>, <code>cors</code> (third-party) · <code>express.json</code>, <code>cookieParser</code> · custom logger, <code>loadUser</code>, <code>requireRole</code>, rate limit, validation · error handler.</p></div>
+        <div class="box"><div class="box-top"><b>Routes (/api)</b><span class="pill live">Live</span></div><p>auth, users, incidents, patrols, reports, puroks, meta, psgc, geo, audit, health.</p></div>
+        <div class="box"><div class="box-top"><b>Controllers</b><span class="pill live">Live</span></div><p>Parse the request, call a service, send JSON with the right status code.</p></div>
+        <div class="box"><div class="box-top"><b>Rule services</b><span class="pill live">Live</span></div><p><code>incidentRules</code>, <code>patrolRules</code>, <code>reportRules</code>: pure functions, fully unit-tested.</p></div>
+        <div class="box"><div class="box-top"><b>Data services</b><span class="pill live">Live</span></div><p>incident, patrol, user, report, audit (EventEmitter), PDF/CSV export.</p></div>
+        <div class="box"><div class="box-top"><b>External API services</b><span class="pill live">Live</span></div><p><code>psgcService</code>, <code>geocodeService</code>: timeout, cache, throttle, friendly errors.</p></div>
+        <div class="box"><div class="box-top"><b>db/index.js</b><span class="pill live">Live</span></div><p>Built-in <code>node:sqlite</code> with a small wrapper: named parameters, transactions.</p></div>
+        <div class="box"><div class="box-top"><b>Utils</b><span class="pill live">Live</span></div><p>validate, dates, password (scrypt), token (HMAC), codes (crypto), csv, cache, http.</p></div>
+      </div>
+    </section>
+    <div class="connector"><span>SQL (prepared statements) · transactions</span></div>
+
+    <section class="layer" aria-labelledby="l5">
+      <div class="layer-head"><div class="layer-title" id="l5"><span class="layer-no">5</span>Data (SQLite, src/db/schema.sql)</div><span class="layer-note">Sample data via <code>npm run seed</code></span></div>
+      <div class="grid">
+        <div class="box"><div class="box-top"><b>users</b><span class="pill live">Live</span></div><p>role, status (pending/active/disabled), scrypt password hash, badge no.</p></div>
+        <div class="box"><div class="box-top"><b>incidents</b><span class="pill live">Live</span></div><p>blotter no., category, narrative, date/time, purok, pin, status.</p></div>
+        <div class="box"><div class="box-top"><b>incident_parties</b><span class="pill live">Live</span></div><p>complainant, respondent, witness.</p></div>
+        <div class="box"><div class="box-top"><b>incident_status_history</b><span class="pill live">Live</span></div><p>Every status change with remarks and who did it.</p></div>
+        <div class="box"><div class="box-top"><b>patrol_shifts / patrol_members</b><span class="pill live">Live</span></div><p>Day, night, graveyard shifts and the tanods on each.</p></div>
+        <div class="box"><div class="box-top"><b>patrol_entries</b><span class="pill live">Live</span></div><p>Time-stamped rounds and observations.</p></div>
+        <div class="box"><div class="box-top"><b>puroks</b><span class="pill sim">Simulated</span></div><p>7 sample puroks with made-up names and approximate map points.</p></div>
+        <div class="box"><div class="box-top"><b>audit_logs</b><span class="pill live">Live</span></div><p>Logins, creates, edits, status changes, deletions.</p></div>
+      </div>
+    </section>
+    <div class="connector"><span>HTTPS · fetch with AbortSignal.timeout(5000) · server side only</span></div>
+
+    <section class="layer" aria-labelledby="l6">
+      <div class="layer-head"><div class="layer-title" id="l6"><span class="layer-no">6</span>External APIs and payment provider</div><span class="layer-note">No API keys needed</span></div>
+      <div class="grid">
+        <div class="box"><div class="box-top"><b>PSGC (PSA) via psgc.gitlab.io</b><span class="pill live">Live</span></div><p>Towns of Pangasinan and barangays of San Fabian for the address helper. Cached 24 h; offline copy in <code>data/psgc-fallback.json</code>.</p></div>
+        <div class="box"><div class="box-top"><b>Nominatim (OpenStreetMap)</b><span class="pill live">Live</span></div><p>Landmark search and pin-to-address. 1 request per second, User-Agent, 7-day cache.</p></div>
+        <div class="box"><div class="box-top"><b>Leaflet + OSM tiles</b><span class="pill live">Live</span></div><p>Maps on the form, entry page and incident map.</p></div>
+        <div class="box"><div class="box-top"><b>Payments</b><span class="pill planned">Not needed</span></div><p>CS-15 does not collect money, so no payment provider is connected (guide section 7).</p></div>
+        <div class="box"><div class="box-top"><b>SMS / email alerts</b><span class="pill planned">Planned</span></div><p>Notify the captain when a case is filed. Not built.</p></div>
+      </div>
+    </section>
+
+    <h2>Build and deployment pipeline</h2>
+    <p class="sub">Same commands everywhere: <code>npm start</code> (installs, then starts), <code>npm run dev</code>, <code>npm test</code>.</p>
+    <div class="pipeline">
+      <div class="step"><h3>Local development</h3><p><code>npm run dev</code> on localhost:3000, restarts on save. <code>npm test</code> before every push.</p><span class="pill live">Live</span></div>
+      <div class="step"><h3>GitHub</h3><p>Feature branches, pull requests reviewed by a teammate, merge to <code>main</code>.</p><span class="pill inactive">Inactive</span></div>
+      <div class="step"><h3>Render build</h3><p>Runs <code>npm start</code>: <code>prestart</code> runs <code>npm install</code>, then <code>node src/server.js</code>.</p><span class="pill inactive">Inactive</span></div>
+      <div class="step"><h3>Live URL</h3><p>https://&lt;group-app&gt;.onrender.com. Open it a few minutes before presenting (cold start).</p><span class="pill planned">Planned</span></div>
+    </div>
+
+    <h2>Key runtime flows</h2>
+    <div class="flows">
+      <div class="flow">
+        <h3>A. Filing a blotter entry</h3>
+        <ol>
+          <li>Tanod opens <code>/incidents/new</code>; <code>requirePageLogin</code> checks the session cookie.</li>
+          <li>The page loads categories and puroks from <code>GET /api/meta</code> and <code>GET /api/puroks</code>.</li>
+          <li>Optional: tanod searches a landmark; the browser calls <code>GET /api/geo/search</code>, the server calls Nominatim (throttled, cached) and returns pins.</li>
+          <li>Tanod presses Save; <code>incident-form.js</code> checks the fields, then sends <code>POST /api/incidents</code> as JSON.</li>
+          <li>Middleware: helmet → json → cookieParser → requestLogger → <code>loadUser</code> → <code>requireAuth</code>.</li>
+          <li><code>parseIncident()</code> validates every field and party; errors return <code>400 {"error", "details"}</code>.</li>
+          <li><code>createIncident()</code> runs a transaction: blotter number (<code>crypto</code>), incident row, parties, first history row.</li>
+          <li><code>audit()</code> emits an event: one listener saves to <code>audit_logs</code>, the other appends to <code>logs/audit.log</code> with <code>fs.appendFile</code>.</li>
+          <li>Server answers <code>201</code> with the entry; the page redirects to <code>/incidents/:id</code>.</li>
+        </ol>
+      </div>
+      <div class="flow">
+        <h3>B. Settling or endorsing a case</h3>
+        <ol>
+          <li>Secretary opens the entry; <code>GET /api/incidents/:id</code> returns <code>permissions.nextStatuses</code> for their role.</li>
+          <li>Secretary picks <em>Under mediation</em>, later <em>Settled</em> with the settlement terms as remarks.</li>
+          <li><code>PATCH /api/incidents/:id/status</code> → <code>checkTransition()</code> checks the move, the role (403) and the remarks (400).</li>
+          <li>A transaction updates the status and adds a row to <code>incident_status_history</code>.</li>
+          <li>If talks fail, only the captain may choose <em>Endorsed to police</em>; the case becomes read-only.</li>
+          <li>The monthly report counts it in the settlement rate, CSV and PDF.</li>
+        </ol>
+      </div>
+      <div class="flow">
+        <h3>C. A night patrol</h3>
+        <ol>
+          <li>Secretary schedules a shift: <code>POST /api/patrols</code> with date, shift type, members and route.</li>
+          <li><code>membersProblem()</code> enforces at least 2 tanods; overlapping shifts for the same tanod return 409.</li>
+          <li>From 2 hours before the start, a member presses Start: <code>PATCH /api/patrols/:id/status</code> to <code>ongoing</code>.</li>
+          <li>Each round is logged with <code>POST /api/patrols/:id/entries</code>; the time must fall inside the shift.</li>
+          <li>Complete is refused until at least one entry exists; then the end time is saved and the hours count in reports.</li>
+        </ol>
+      </div>
+      <div class="flow">
+        <h3>D. When an outside API is down</h3>
+        <ol>
+          <li>The browser always calls our server, never PSGC or Nominatim directly.</li>
+          <li><code>fetchJson()</code> sets a 5-second timeout and checks <code>response.ok</code> and 429.</li>
+          <li>PSGC failure: the service falls back to the saved Pangasinan list and says so in the page.</li>
+          <li>Nominatim failure: the API returns <code>502 {"error": "The map search service could not be reached..."}</code>; the form still saves without a pin.</li>
+          <li>The server keeps running; tests mock <code>fetch</code> to prove it.</li>
+        </ol>
+      </div>
+    </div>
+
+    <h2>Legend</h2>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Mark</th><th>Meaning in this page</th></tr></thead>
+        <tbody>
+          <tr><td><span class="pill live">Live</span></td><td>Built, tested, and working when the app runs (locally now, on Render after deploy).</td></tr>
+          <tr><td><span class="pill inactive">Inactive</span></td><td>Configured in the repository but switched on by the group (GitHub push, Render service).</td></tr>
+          <tr><td><span class="pill sim">Simulated</span></td><td>Stands in for real data: made-up residents, puroks and coordinates from the seed script.</td></tr>
+          <tr><td><span class="pill planned">Planned</span></td><td>Not built yet, listed so the panel knows the limits.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Not built yet</h2>
+    <div class="two">
+      <div class="card">
+        <h3>Missing features</h3>
+        <ul>
+          <li>SMS or email alerts to the captain when a serious case is filed.</li>
+          <li>Photo attachments on blotter entries (would need a free storage service such as Cloudinary).</li>
+          <li>Printable Katarungang Pambarangay forms (summons, certificate to file action).</li>
+          <li>Offline mode for patrols with no signal.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Known limits</h3>
+        <ul>
+          <li>Render's free tier has no permanent disk: the SQLite file resets on redeploy and is re-seeded. A hosted database is the next step for real use.</li>
+          <li>Puroks and map points are sample data, not surveyed boundaries.</li>
+          <li>Sessions are signed cookies with a 12-hour life; there is no "log out everywhere" button.</li>
+        </ul>
+      </div>
+    </div>
+
+    <footer>ELEC3 · Pangasinan State University · BSIT IV · SY 2026-2027 · This page is served at <code>/architecture</code> and kept in the repository as <code>docs/architecture.html</code>.</footer>
+  </div>
+</body>
+</html>

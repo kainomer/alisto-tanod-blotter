@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Barangay Bolasi, San Fabian, Pangasinan: tanod incident blotter and patrol log.">
+  <title>My account · ALISTO Bolasi</title>
+  <link rel="icon" href="/img/alisto/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/img/alisto/app-icon.png">
+  <link rel="stylesheet" href="/vendor/fonts/wght.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/theme.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <div class="app-shell min-h-dvh lg:pl-64">
+    <aside id="sidebar" class="no-print fixed inset-y-0 left-0 z-40 w-64 -translate-x-full overflow-y-auto bg-civic-900 transition-transform duration-200 lg:translate-x-0" aria-label="Sidebar"></aside>
+    <div id="nav-backdrop" class="fixed inset-0 z-30 bg-slate-950/50 lg:hidden" hidden></div>
+    <header id="topbar" class="no-print sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-slate-200 bg-paper/90 px-4 backdrop-blur lg:hidden dark:border-night-3 dark:bg-night/90"></header>
+    <main id="main" class="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8" tabindex="-1">
+      <p class="eyebrow">Signed in</p>
+      <h1 class="page-title">My account</h1>
+      <p class="page-sub" id="acct-who"></p>
+
+      <div class="mt-6 grid gap-6 lg:grid-cols-2">
+        <section class="card p-5" aria-labelledby="pw-title">
+          <h2 id="pw-title" class="card-title">Change my password</h2>
+          <p class="mt-1 text-sm muted">At least 8 characters with a letter and a number. Your other devices are logged out after the change.</p>
+          <form id="pw-form" class="mt-4 space-y-4" novalidate>
+            <div><label class="label" for="current_password">Current password</label>
+              <input class="input" id="current_password" name="current_password" type="password" autocomplete="current-password" required></div>
+            <div><label class="label" for="password">New password</label>
+              <input class="input" id="password" name="password" type="password" autocomplete="new-password" required></div>
+            <div><label class="label" for="confirm_password">Confirm new password</label>
+              <input class="input" id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" required></div>
+            <button class="btn btn-primary" type="submit">Change password</button>
+          </form>
+        </section>
+
+        <section class="card p-5" aria-labelledby="sess-title">
+          <div class="flex items-center justify-between gap-3">
+            <h2 id="sess-title" class="card-title">Where I am logged in</h2>
+            <button class="btn btn-secondary btn-sm" type="button" id="logout-others">Log out other devices</button>
+          </div>
+          <p class="mt-1 text-sm muted">If you used a shared or lost phone, log it out here. Sessions end by themselves after 12 hours.</p>
+          <ul id="sessions" class="mt-4 divide-y divide-slate-200 dark:divide-night-3" aria-live="polite"></ul>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script type="module" src="/js/pages/account.js"></script>
+</body>
+</html>

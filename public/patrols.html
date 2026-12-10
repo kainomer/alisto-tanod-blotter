@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Barangay Bolasi, San Fabian, Pangasinan: tanod incident blotter and patrol log.">
+  <title>Patrol log · ALISTO Bolasi</title>
+  <link rel="icon" href="/img/alisto/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/img/alisto/app-icon.png">
+  <link rel="stylesheet" href="/vendor/fonts/wght.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/theme.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <div class="app-shell min-h-dvh lg:pl-64">
+    <aside id="sidebar" class="no-print fixed inset-y-0 left-0 z-40 w-64 -translate-x-full overflow-y-auto bg-civic-900 transition-transform duration-200 lg:translate-x-0" aria-label="Sidebar"></aside>
+    <div id="nav-backdrop" class="fixed inset-0 z-30 bg-slate-950/50 lg:hidden" hidden></div>
+    <header id="topbar" class="no-print sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-slate-200 bg-paper/90 px-4 backdrop-blur lg:hidden dark:border-night-3 dark:bg-night/90"></header>
+    <main id="main" class="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8" tabindex="-1">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="eyebrow">Tanod duty roster</p>
+          <h1 class="page-title">Patrol shift log</h1>
+          <p class="page-sub">Day shift 6 AM to 2 PM, afternoon shift 2 PM to 10 PM, graveyard 10 PM to 6 AM. At least two tanods per patrol.</p>
+        </div>
+        <button type="button" class="btn btn-primary" id="new-shift">Schedule a patrol</button>
+      </div>
+
+      <form id="filters" class="card card-body mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5" role="search" aria-label="Filter patrols">
+        <div><label class="label" for="p-from">From</label><input class="input" id="p-from" name="from" type="date"></div>
+        <div><label class="label" for="p-to">To</label><input class="input" id="p-to" name="to" type="date"></div>
+        <div>
+          <label class="label" for="p-status">Status</label>
+          <select class="input" id="p-status" name="status">
+            <option value="">All</option><option value="scheduled">Scheduled</option><option value="ongoing">Ongoing</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+        <label class="inline-flex min-h-10 items-center gap-2 self-end text-sm font-medium"><input type="checkbox" name="mine" value="true" class="size-4 accent-civic-700"> Only my patrols</label>
+        <div class="flex items-end"><button type="button" class="btn btn-ghost w-full" id="clear-filters">Clear filters</button></div>
+      </form>
+
+      <section class="card mt-6 overflow-hidden" aria-live="polite">
+        <div id="results"></div>
+        <div id="pager" class="border-t border-slate-200 px-4 py-3 dark:border-night-3"></div>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="/js/pages/patrols.js"></script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Barangay Bolasi, San Fabian, Pangasinan: tanod incident blotter and patrol log.">
+  <title>Incident blotter · ALISTO Bolasi</title>
+  <link rel="icon" href="/img/alisto/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/img/alisto/app-icon.png">
+  <link rel="stylesheet" href="/vendor/fonts/wght.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/theme.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <div class="app-shell min-h-dvh lg:pl-64">
+    <aside id="sidebar" class="no-print fixed inset-y-0 left-0 z-40 w-64 -translate-x-full overflow-y-auto bg-civic-900 transition-transform duration-200 lg:translate-x-0" aria-label="Sidebar"></aside>
+    <div id="nav-backdrop" class="fixed inset-0 z-30 bg-slate-950/50 lg:hidden" hidden></div>
+    <header id="topbar" class="no-print sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-slate-200 bg-paper/90 px-4 backdrop-blur lg:hidden dark:border-night-3 dark:bg-night/90"></header>
+    <main id="main" class="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8" tabindex="-1">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="eyebrow">Blotter book</p>
+          <h1 class="page-title">Incident blotter</h1>
+          <p class="page-sub">Search by date, purok, category or status. Tap a row to open the full entry.</p>
+        </div>
+        <a class="btn btn-primary" href="/incidents/new">New blotter entry</a>
+      </div>
+
+      <form id="filters" class="card card-body mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-6" role="search" aria-label="Filter blotter entries">
+        <div class="lg:col-span-2">
+          <label class="label" for="f-q">Search</label>
+          <input class="input" id="f-q" name="q" type="search" placeholder="Blotter no., name, title or place" autocomplete="off">
+        </div>
+        <div>
+          <label class="label" for="f-from">From</label>
+          <input class="input" id="f-from" name="from" type="date">
+        </div>
+        <div>
+          <label class="label" for="f-to">To</label>
+          <input class="input" id="f-to" name="to" type="date">
+        </div>
+        <div>
+          <label class="label" for="f-purok">Purok</label>
+          <select class="input" id="f-purok" name="purok_id"><option value="">All puroks</option></select>
+        </div>
+        <div>
+          <label class="label" for="f-category">Category</label>
+          <select class="input" id="f-category" name="category"><option value="">All categories</option></select>
+        </div>
+        <div>
+          <label class="label" for="f-status">Status</label>
+          <select class="input" id="f-status" name="status"><option value="">All statuses</option></select>
+        </div>
+        <div class="flex items-end gap-3 sm:col-span-2 lg:col-span-5">
+          <label class="inline-flex min-h-10 items-center gap-2 text-sm font-medium">
+            <input type="checkbox" name="mine" value="true" class="size-4 accent-civic-700"> Only entries I recorded
+          </label>
+          <button type="button" class="btn btn-ghost ml-auto" id="clear-filters">Clear filters</button>
+        </div>
+        <p class="field-error sm:col-span-2 lg:col-span-6" data-form-error hidden tabindex="-1"></p>
+      </form>
+
+      <section class="card mt-6 overflow-hidden" aria-live="polite" aria-busy="true" id="results-card">
+        <div id="results"><div class='py-2'><div class='skeleton my-3 h-10 w-full'></div><div class='skeleton my-3 h-10 w-full'></div><div class='skeleton my-3 h-10 w-full'></div></div></div>
+        <div id="pager" class="border-t border-slate-200 px-4 py-3 dark:border-night-3"></div>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="/js/pages/incidents.js"></script>
+</body>
+</html>

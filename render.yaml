@@ -1,0 +1,30 @@
+# Render Blueprint: New > Blueprint > pick this repository.
+#
+# FREE plan (no cost). The free plan has no persistent disk: the SQLite file, uploaded
+# files and backups are temporary and are lost when the service restarts, redeploys or
+# wakes from sleep. AUTO_SEED refills the sample data each time, which is what the class
+# presentation needs. For real use by the barangay, see README section 13: it needs a
+# persistent disk (a paid Render plan) or another host that keeps files.
+services:
+  - type: web
+    name: bolasi-tanod-blotter
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: AUTO_SEED
+        value: "true"
+      - key: DEMO_MODE
+        value: "true"
+      - key: LOG_TO_FILE
+        value: "true"
+      - key: NOMINATIM_USER_AGENT
+        value: "TanodBlotter/1.0 (ELEC3 class project; contact: your-email@example.com)"

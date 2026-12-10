@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Barangay Bolasi, San Fabian, Pangasinan: tanod incident blotter and patrol log.">
+  <title>Incident map · ALISTO Bolasi</title>
+  <link rel="icon" href="/img/alisto/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/img/alisto/app-icon.png">
+  <link rel="stylesheet" href="/vendor/fonts/wght.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/theme.js"></script>
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <div class="app-shell min-h-dvh lg:pl-64">
+    <aside id="sidebar" class="no-print fixed inset-y-0 left-0 z-40 w-64 -translate-x-full overflow-y-auto bg-civic-900 transition-transform duration-200 lg:translate-x-0" aria-label="Sidebar"></aside>
+    <div id="nav-backdrop" class="fixed inset-0 z-30 bg-slate-950/50 lg:hidden" hidden></div>
+    <header id="topbar" class="no-print sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-slate-200 bg-paper/90 px-4 backdrop-blur lg:hidden dark:border-night-3 dark:bg-night/90"></header>
+    <main id="main" class="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8" tabindex="-1">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="eyebrow">Where incidents happen</p>
+          <h1 class="page-title">Incident map</h1>
+          <p class="page-sub">Pinned blotter entries in Barangay Bolasi. Map data from OpenStreetMap.</p>
+        </div>
+      </div>
+      <form id="filters" class="card card-body mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Filter map">
+        <div><label class="label" for="m-from">From</label><input class="input" id="m-from" name="from" type="date"></div>
+        <div><label class="label" for="m-to">To</label><input class="input" id="m-to" name="to" type="date"></div>
+        <div><label class="label" for="m-category">Category</label><select class="input" id="m-category" name="category"><option value="">All categories</option></select></div>
+        <div><label class="label" for="m-status">Status</label><select class="input" id="m-status" name="status"><option value="">All statuses</option></select></div>
+      </form>
+      <div class="mt-6 grid gap-6 lg:grid-cols-[1fr_18rem]">
+        <section class="card overflow-hidden">
+          <div id="map" class="h-[28rem] lg:h-[34rem]" role="application" aria-label="Incident map"></div>
+        </section>
+        <aside class="card" aria-labelledby="legend-title">
+          <div class="card-head"><h2 class="card-title" id="legend-title">Legend and hotspots</h2></div>
+          <div class="card-body space-y-5 text-sm">
+            <ul id="legend" class="space-y-2"></ul>
+            <div><p class="font-semibold" id="map-count">Loading pins...</p><p class="muted">Entries without a pin are not shown.</p></div>
+            <ol id="hotspots" class="space-y-1"></ol>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+  <script src="/vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="/js/pages/map.js"></script>
+</body>
+</html>

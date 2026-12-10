@@ -1,0 +1,30 @@
+▶ ENGINEERED: filing a blotter entry
+  ✔ 1. security: rejects a request from someone who is not logged in (401) (5.098989ms)
+  ✔ 2. creates a valid entry with status 201 and a blotter number (4.280349ms)
+  ✔ 3. validation: empty narrative is rejected with 400 and an error message (2.57917ms)
+  ✔ 4. validation: an incident date in the future is rejected (400) (2.500156ms)
+  ✔ 5. validation: an entry without a complainant is rejected (400) (2.047715ms)
+  ✔ 6. a record that does not exist returns 404 with a JSON error (2.230228ms)
+  ✔ 7. security: SQL injection in the search box does not dump or break the table (2.989303ms)
+  ✔ 8. roles: a tanod cannot delete blotter entries (403) (2.708287ms)
+  ✔ 9. errors never leak stack traces to the browser (2.638649ms)
+✔ ENGINEERED: filing a blotter entry (1032.21137ms)
+▶ AI SLOP: filing a blotter entry
+  ✖ 1. security: rejects a request from someone who is not logged in (401) (3.185947ms)
+  ✖ 2. creates a valid entry with status 201 and a blotter number (2.13132ms)
+  ✖ 3. validation: empty narrative is rejected with 400 and an error message (1.933678ms)
+  ✖ 4. validation: an incident date in the future is rejected (400) (1.703237ms)
+  ✖ 5. validation: an entry without a complainant is rejected (400) (1.737463ms)
+  ✖ 6. a record that does not exist returns 404 with a JSON error (1.971528ms)
+  ✖ 7. security: SQL injection in the search box does not dump or break the table (1.760651ms)
+  ✖ 8. roles: a tanod cannot delete blotter entries (403) (1.572834ms)
+  ✖ 9. errors never leak stack traces to the browser (1.91145ms)
+✖ AI SLOP: filing a blotter entry (18.434153ms)
+ℹ tests 18
+ℹ suites 2
+ℹ pass 9
+ℹ fail 9
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1232.627983

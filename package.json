@@ -1,0 +1,46 @@
+{
+  "name": "tanod-blotter",
+  "version": "1.0.0",
+  "description": "Barangay Bolasi Tanod Incident Blotter and Patrol Log (ELEC3 CS-15)",
+  "type": "module",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "prestart": "npm install",
+    "start": "node src/server.js",
+    "dev": "node --watch --env-file=.env src/server.js",
+    "test": "node --test",
+    "test:slop": "node --test ai-slop/slop.compare.js",
+    "seed": "node src/db/seed.js",
+    "setup": "node src/db/setup.js",
+    "backup": "node src/db/backup.js",
+    "build:css": "tailwindcss -i ./src/styles/input.css -o ./public/css/app.css --minify",
+    "watch:css": "tailwindcss -i ./src/styles/input.css -o ./public/css/app.css --watch"
+  },
+  "keywords": [
+    "barangay",
+    "tanod",
+    "blotter",
+    "patrol",
+    "express",
+    "sqlite"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@fontsource-variable/public-sans": "^5.3.0",
+    "chart.js": "^4.6.2",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "helmet": "^8.3.0",
+    "leaflet": "^1.9.4",
+    "pdfkit": "^0.21.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "supertest": "^7.3.2",
+    "tailwindcss": "^4.3.5"
+  }
+}

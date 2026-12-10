@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Tanod Blotter Pro</title>
+<style>
+  body { margin:0; font-family: Arial, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; color: white; }
+  .navbar { display:flex; justify-content:space-between; padding: 20px 40px; background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); }
+  .navbar a { color: white; margin-left: 25px; text-decoration: none; }
+  .hero { text-align:center; padding: 80px 20px 40px; }
+  .hero h1 { font-size: 56px; margin: 0; }
+  .hero p { font-size: 20px; color: #d8d0f0; }
+  .btn { background: linear-gradient(90deg, #f093fb, #f5576c); border:none; color:white; padding: 15px 40px; border-radius: 30px; font-size: 18px; margin: 10px; cursor:pointer; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+  .stats { display:flex; justify-content:center; gap: 30px; padding: 20px; }
+  .card { width: 260px; background: rgba(255,255,255,0.15); border-radius: 20px; padding: 30px; backdrop-filter: blur(10px); box-shadow: 0 8px 32px rgba(0,0,0,0.2); }
+  .card h2 { font-size: 48px; margin: 10px 0; }
+  .card p { color: #c9bfe8; }
+  .section { width: 900px; margin: 40px auto; background: rgba(255,255,255,0.12); border-radius: 20px; padding: 30px; }
+  table { width:100%; color: #e0d8f8; }
+  td, th { padding: 10px; text-align:left; }
+  input, select, textarea { width: 100%; padding: 12px; margin: 8px 0; border-radius: 10px; border: none; background: rgba(255,255,255,0.2); color: #eee; }
+  .footer { text-align:center; padding: 30px; color:#b9aee0; }
+</style>
+</head>
+<body>
+<div class="navbar">
+  <div><b>🛡️ Tanod Blotter Pro</b></div>
+  <div><a href="#">Home</a><a href="#">Features</a><a href="#">Pricing</a><a href="#">About</a><a href="#">Contact</a></div>
+</div>
+<div class="hero">
+  <h1>Welcome to the Future of Barangay Safety 🚀</h1>
+  <p>Revolutionize your community with AI-powered incident management. Seamless. Powerful. Secure.</p>
+  <button class="btn">Get Started</button><button class="btn">Learn More</button>
+</div>
+<div class="stats">
+  <div class="card"><p>Total Incidents</p><h2>1,234</h2><p>↑ 12% from last month</p></div>
+  <div class="card"><p>Active Tanods</p><h2>98</h2><p>↑ 5% from last month</p></div>
+  <div class="card"><p>Cases Resolved</p><h2>99.9%</h2><p>Industry leading!</p></div>
+</div>
+<div class="section">
+  <h2>📋 Add New Incident</h2>
+  <input id="title" placeholder="Title">
+  <textarea id="narrative" placeholder="Description"></textarea>
+  <select id="category"><option>Theft</option><option>Noise</option><option>Fight</option></select>
+  <input id="date" placeholder="Date">
+  <input id="complainant" placeholder="Complainant">
+  <button class="btn" onclick="addIncident()">Submit ✨</button>
+</div>
+<div class="section">
+  <h2>📊 Recent Incidents</h2>
+  <table id="table"><tr><th>Title</th><th>Date</th><th>Status</th></tr></table>
+</div>
+<div class="footer">© 2026 Tanod Blotter Pro. All rights reserved. Made with ❤️</div>
+<script>
+  fetch('/api/incidents').then(r => r.json()).then(d => {
+    d.data.forEach(i => {
+      document.getElementById('table').innerHTML += '<tr><td>' + i.title + '</td><td>' + i.date + '</td><td>' + i.status + '</td></tr>'
+    })
+  })
+  function addIncident() {
+    fetch('/api/incidents', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({
+      title: document.getElementById('title').value, narrative: document.getElementById('narrative').value,
+      category: document.getElementById('category').value, incident_at: document.getElementById('date').value,
+      complainant: document.getElementById('complainant').value }) })
+    alert('Incident added successfully! 🎉')
+    location.reload()
+  }
+</script>
+</body>
+</html>

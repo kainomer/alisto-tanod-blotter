@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Log in to the Barangay Bolasi tanod incident blotter and patrol log.">
+  <title>Log in · ALISTO Bolasi</title>
+  <link rel="icon" href="/img/alisto/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/img/alisto/app-icon.png">
+  <link rel="stylesheet" href="/vendor/fonts/wght.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/theme.js"></script>
+</head>
+<body>
+  <main id="main" class="login-split">
+    <!-- Navy brand side with the barangay hall faded in the background -->
+    <section class="login-brand" aria-label="About ALISTO">
+      <img src="/img/alisto/login-hall.jpg" alt="" class="login-brand-photo">
+      <div class="relative mx-auto flex flex-col items-center text-center">
+        <span class="alisto-shield hidden lg:block" aria-hidden="true">
+          <img src="/img/alisto/logo-clean.png" alt="" class="h-36 w-auto xl:h-40">
+          <span class="alisto-sparkle"></span>
+        </span>
+        <span class="alisto-wordmark w-56 sm:w-64 lg:mt-5 lg:w-80 xl:w-96">
+          <img src="/img/alisto/wordmark-light.png" alt="ALISTO, Barangay Safety and Incident Management System" class="block w-full">
+          <span class="alisto-sparkle alisto-sparkle-late"></span>
+        </span>
+        <p class="login-tagline">Laging Handa. Ligtas ang<br>Pamayanan.</p>
+        <ul class="login-values">
+          <li><span class="login-value-icon"><svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z M9 12l2 2 4-4"/></svg></span>Safety First</li>
+          <li><span class="login-value-icon"><svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>Safer Community</li>
+          <li><span class="login-value-icon"><svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M22 19v-1a4 4 0 0 0-3-3.9M16 3.1a3.5 3.5 0 0 1 0 6.8"/></svg></span>A United Barangay</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- White form side; the navy curves into it with a gold swoosh -->
+    <section class="login-form-side">
+      <div class="w-full max-w-sm">
+        <h1 class="text-center text-4xl font-extrabold tracking-tight text-civic-900 dark:text-white">Log in</h1>
+        <p class="mt-2 text-center text-sm text-slate-600 dark:text-slate-400">For barangay tanods, the secretary<br>and the captain.</p>
+
+        <form id="login-form" class="mt-8 space-y-4" novalidate>
+          <div class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-800 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200" data-form-error hidden tabindex="-1" role="alert"></div>
+          <div data-field-wrap>
+            <label class="sr-only" for="username">Username</label>
+            <div class="login-field">
+              <svg class="login-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-1a5 5 0 0 0-5-5H9a5 5 0 0 0-5 5v1M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8"/></svg>
+              <input class="input login-input" id="username" name="username" placeholder="Username" autocomplete="username" required autocapitalize="none" spellcheck="false">
+            </div>
+          </div>
+          <div data-field-wrap>
+            <label class="sr-only" for="password">Password</label>
+            <div class="login-field">
+              <svg class="login-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4"/></svg>
+              <input class="input login-input" id="password" name="password" type="password" placeholder="Password" autocomplete="current-password" required>
+            </div>
+          </div>
+          <button class="btn btn-primary min-h-12 w-full gap-2 rounded-xl text-base" type="submit" id="login-btn"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Log in</button>
+        </form>
+
+        <p class="mt-5 text-center text-sm text-slate-600 dark:text-slate-400">New tanod? <a class="font-semibold text-civic-800 underline underline-offset-2 hover:text-civic-950 dark:text-amber-300" href="/register">Create an account</a>.</p>
+      </div>
+      <p class="login-footnote"><a class="hover:underline" href="/privacy">Privacy notice</a> · <a class="hover:underline" href="/architecture">System architecture</a> · <a class="hover:underline" href="/compare">AI slop vs. engineered</a></p>
+    </section>
+  </main>
+  <script type="module" src="/js/pages/login.js"></script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Create account · ALISTO Bolasi</title>
+  <link rel="icon" href="/img/alisto/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/img/alisto/app-icon.png">
+  <link rel="stylesheet" href="/vendor/fonts/wght.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/theme.js"></script>
+</head>
+<body>
+  <main id="main" class="mx-auto flex min-h-dvh max-w-xl flex-col justify-center px-5 py-10">
+    <a href="/login" class="flex items-center gap-3"><img src="/img/alisto/logo.png" alt="" class="h-14 w-auto"><img src="/img/alisto/wordmark.png" alt="ALISTO" class="h-12 w-auto dark:brightness-0 dark:invert"></a>
+    <h1 class="page-title mt-8">Create a tanod account</h1>
+    <p class="page-sub">After you sign up, the barangay captain checks your details and approves the account.</p>
+
+    <div id="register-done" class="card card-body mt-6" hidden role="status">
+      <p class="font-semibold text-emerald-800 dark:text-emerald-300">Account created</p>
+      <p class="mt-1 text-sm muted" id="register-done-text"></p>
+      <a class="btn btn-primary mt-4" href="/login">Back to log in</a>
+    </div>
+
+    <form id="register-form" class="card card-body mt-6 grid gap-4 sm:grid-cols-2" novalidate>
+      <div class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-800 sm:col-span-2 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-200" data-form-error hidden tabindex="-1" role="alert"></div>
+      <div class="sm:col-span-2" data-field-wrap><label class="label required" for="full_name">Full name</label><input class="input" id="full_name" name="full_name" autocomplete="name" required maxlength="80"></div>
+      <div data-field-wrap><label class="label required" for="username">Username</label><input class="input" id="username" name="username" autocomplete="username" required maxlength="30" autocapitalize="none" spellcheck="false"><p class="hint">Letters, numbers, dots and underscores.</p></div>
+      <div data-field-wrap><label class="label" for="purok_id">Purok</label><select class="input" id="purok_id" name="purok_id"><option value="">Choose your purok</option></select></div>
+      <div data-field-wrap><label class="label" for="email">Email</label><input class="input" id="email" name="email" type="email" autocomplete="email" maxlength="120"></div>
+      <div data-field-wrap><label class="label" for="phone">Mobile no.</label><input class="input" id="phone" name="phone" inputmode="tel" autocomplete="tel" placeholder="09XXXXXXXXX" maxlength="13"></div>
+      <div data-field-wrap><label class="label required" for="password">Password</label><input class="input" id="password" name="password" type="password" autocomplete="new-password" required maxlength="72"><p class="hint">At least 8 characters with letters and numbers.</p></div>
+      <div data-field-wrap><label class="label required" for="confirm_password">Confirm password</label><input class="input" id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" required maxlength="72"></div>
+      <div class="flex flex-wrap items-center justify-between gap-3 sm:col-span-2">
+        <a class="text-sm font-semibold text-civic-700 hover:underline dark:text-civic-300" href="/login">I already have an account</a>
+        <button class="btn btn-primary" type="submit" id="register-btn">Create account</button>
+      </div>
+    </form>
+  </main>
+  <script type="module" src="/js/pages/register.js"></script>
+</body>
+</html>

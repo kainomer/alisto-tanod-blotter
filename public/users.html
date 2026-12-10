@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Barangay Bolasi, San Fabian, Pangasinan: tanod incident blotter and patrol log.">
+  <title>Users and approvals · ALISTO Bolasi</title>
+  <link rel="icon" href="/img/alisto/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/img/alisto/app-icon.png">
+  <link rel="stylesheet" href="/vendor/fonts/wght.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/theme.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <div class="app-shell min-h-dvh lg:pl-64">
+    <aside id="sidebar" class="no-print fixed inset-y-0 left-0 z-40 w-64 -translate-x-full overflow-y-auto bg-civic-900 transition-transform duration-200 lg:translate-x-0" aria-label="Sidebar"></aside>
+    <div id="nav-backdrop" class="fixed inset-0 z-30 bg-slate-950/50 lg:hidden" hidden></div>
+    <header id="topbar" class="no-print sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-slate-200 bg-paper/90 px-4 backdrop-blur lg:hidden dark:border-night-3 dark:bg-night/90"></header>
+    <main id="main" class="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8" tabindex="-1">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="eyebrow">Captain only</p>
+          <h1 class="page-title">Users and approvals</h1>
+          <p class="page-sub">Approve tanods who registered, add accounts, and disable people who left the barangay.</p>
+        </div>
+        <button type="button" class="btn btn-primary" id="new-user">Add user</button>
+      </div>
+      <form id="filters" class="card card-body mt-6 grid gap-3 sm:grid-cols-3" role="search" aria-label="Filter users">
+        <div><label class="label" for="u-q">Search</label><input class="input" id="u-q" name="q" type="search" placeholder="Name, username or badge" autocomplete="off"></div>
+        <div><label class="label" for="u-role">Role</label><select class="input" id="u-role" name="role"><option value="">All roles</option><option value="tanod">Tanod</option><option value="secretary">Secretary</option><option value="captain">Captain</option></select></div>
+        <div><label class="label" for="u-status">Status</label><select class="input" id="u-status" name="status"><option value="">All</option><option value="pending">Waiting for approval</option><option value="active">Active</option><option value="disabled">Disabled</option></select></div>
+      </form>
+      <section class="card mt-6 overflow-hidden" aria-live="polite">
+        <div id="results"></div>
+        <div id="pager" class="border-t border-slate-200 px-4 py-3 dark:border-night-3"></div>
+      </section>
+
+      <dialog class="modal" id="user-dialog" aria-labelledby="user-dialog-title">
+        <form id="user-form" class="p-5" novalidate>
+          <h2 class="text-lg font-semibold" id="user-dialog-title">Add user</h2>
+          <p class="field-error mt-2" data-form-error hidden tabindex="-1" role="alert"></p>
+          <div class="mt-4 grid gap-3 sm:grid-cols-2">
+            <div class="sm:col-span-2" data-field-wrap><label class="label required" for="uf-name">Full name</label><input class="input" id="uf-name" name="full_name" required maxlength="80"></div>
+            <div data-field-wrap><label class="label required" for="uf-username">Username</label><input class="input" id="uf-username" name="username" required maxlength="30" autocomplete="off"></div>
+            <div data-field-wrap><label class="label required" for="uf-role">Role</label><select class="input" id="uf-role" name="role" required><option value="tanod">Tanod</option><option value="secretary">Secretary</option><option value="captain">Captain</option></select></div>
+            <div data-field-wrap><label class="label" for="uf-email">Email</label><input class="input" id="uf-email" name="email" type="email" maxlength="120"></div>
+            <div data-field-wrap><label class="label" for="uf-phone">Mobile no.</label><input class="input" id="uf-phone" name="phone" inputmode="tel" placeholder="09XXXXXXXXX"></div>
+            <div data-field-wrap><label class="label" for="uf-purok">Purok</label><select class="input" id="uf-purok" name="purok_id"><option value="">None</option></select></div>
+            <div data-field-wrap><label class="label" for="uf-badge">Badge no.</label><input class="input" id="uf-badge" name="badge_no" placeholder="Auto for tanods" maxlength="20"></div>
+            <div class="sm:col-span-2" data-field-wrap><label class="label" for="uf-password" id="uf-password-label">Password</label><input class="input" id="uf-password" name="password" type="password" autocomplete="new-password" maxlength="72"><p class="hint" id="uf-password-hint">At least 8 characters with letters and numbers.</p></div>
+          </div>
+          <div class="mt-6 flex justify-end gap-2">
+            <button type="button" class="btn btn-secondary" data-close>Cancel</button>
+            <button type="submit" class="btn btn-primary" id="user-save">Save user</button>
+          </div>
+        </form>
+      </dialog>
+    </main>
+  </div>
+  <script type="module" src="/js/pages/users.js"></script>
+</body>
+</html>
