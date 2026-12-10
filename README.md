@@ -456,16 +456,15 @@ Each test file runs in its own process with an in-memory database, so tests neve
 | Tool | Used for |
 |---|---|
 | Claude (Anthropic) | Generating the first version of the code, tests and documentation from the ELEC3 requirements, and generating the deliberately unreviewed `ai-slop/` version from one short prompt |
-| *(add others you used, e.g. Antigravity CLI, Impeccable, UI UX Pro Max)* | *(what for)* |
 
 Every member reviewed, ran and tested the code, and can explain each part in their own words (section 14 of the guide). The AI slop version is kept only for comparison and is not deployed.
 
 ## 16. Contributors
 
-| Name | GitHub username | Role |
-|---|---|---|
-| Member 1 (replace) | `@member1` | Backend: incidents, status workflow, users and auth |
-| Member 2 (replace) | `@member2` | Backend: patrols, reports and exports, external APIs (PSGC, Nominatim) |
-| Member 3 (replace) | `@member3` | Frontend pages and UI/UX, tests, architecture page, deployment |
+| Name | GitHub username | Role | Owns and presents |
+|---|---|---|---|
+| Patricia Capinpin (leader) | [`@kainomer`](https://github.com/kainomer) | Member 1: Backend and data | SQLite schema and seed data, users, login, sessions and roles, blotter entries and the case status workflow, Lupon hearings and settlements, REST API and validation, security (helmet, rate limit, lockout), GitHub repository and Render deployment |
+| Lorren De Guzman Rabe | [`@lorrenrabe`](https://github.com/lorrenrabe) | Member 2: Patrols, reports, external APIs, tests | Patrol schedules and logs, monthly reports and exports (PDF, Word, Excel, CSV), case documents, PSGC and Nominatim services with cache and timeouts, the unit and API tests |
+| Egie Boy Paragas Dela Cruz | [`@egie264394-dev`](https://github.com/egie264394-dev) | Member 3: Frontend and docs | Pages and UI (dashboard, map, forms, phone layout, light and dark mode), ALISTO logo and animations, architecture page, AI slop comparison, screenshots, README |
 
-Every member commits their own work from their own GitHub account, on feature branches merged through pull requests reviewed by another member (`git config --global user.email` must match each member's GitHub email).
+Every member reviews and merges pull requests from their own account, and everyone can explain every part of the system.
