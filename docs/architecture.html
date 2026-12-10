@@ -109,11 +109,11 @@
     <p class="sub">Top to bottom, from the people who use the system down to the outside services. The label between two layers says how they talk to each other.</p>
 
     <section class="layer" aria-labelledby="l1">
-      <div class="layer-head"><div class="layer-title" id="l1"><span class="layer-no">1</span>Users</div><span class="layer-note">3 roles, at least 20 sample accounts each</span></div>
+      <div class="layer-head"><div class="layer-title" id="l1"><span class="layer-no">1</span>Users</div><span class="layer-note">3 roles · 1 captain, 20 secretaries, 24 tanods in the sample data</span></div>
       <div class="grid">
         <div class="box"><div class="box-top"><b>Barangay Tanod</b><span class="pill live">Live</span></div><p>Files blotter entries, schedules and runs patrols, logs rounds. Edits own entries while still filed.</p></div>
-        <div class="box"><div class="box-top"><b>Barangay Secretary</b><span class="pill live">Live</span></div><p>Moves cases to mediation and settlement, manages patrol roster, downloads CSV/PDF reports.</p></div>
-        <div class="box"><div class="box-top"><b>Barangay Captain</b><span class="pill live">Live</span></div><p>Everything the secretary does, plus endorse to police, dismiss, delete, approve and manage user accounts, audit trail.</p></div>
+        <div class="box"><div class="box-top"><b>Barangay Secretary</b><span class="pill live">Live</span></div><p>Runs the Lupon process (hearings, settlements, Pangkat referral), prints case documents, manages the patrol roster, downloads reports.</p></div>
+        <div class="box"><div class="box-top"><b>Barangay Captain</b><span class="pill live">Live</span></div><p>Everything the secretary does, plus endorse to police, dismiss, issue the certificate to file action, void entries with a reason, manage user accounts, audit trail and backups.</p></div>
         <div class="box"><div class="box-top"><b>New tanod (visitor)</b><span class="pill live">Live</span></div><p>Self-registers. Account stays <em>pending</em> until the captain approves it.</p></div>
       </div>
     </section>
@@ -123,7 +123,7 @@
       <div class="layer-head"><div class="layer-title" id="l2"><span class="layer-no">2</span>Hosting and delivery</div><span class="layer-note">Free tier only</span></div>
       <div class="grid">
         <div class="box"><div class="box-top"><b>Render web service</b><span class="pill inactive">Inactive</span></div><p><code>render.yaml</code> ready; start command <code>npm start</code>. Switches to Live once the group deploys it. Sleeps after 15 min idle.</p></div>
-        <div class="box"><div class="box-top"><b>GitHub repository</b><span class="pill inactive">Inactive</span></div><p>Source, feature branches and pull requests; Render auto-deploys from <code>main</code>.</p></div>
+        <div class="box"><div class="box-top"><b>GitHub repository</b><span class="pill live">Live</span></div><p><code>kainomer/alisto-tanod-blotter</code>: feature branches and pull requests merged by a teammate; Render deploys from <code>main</code>.</p></div>
         <div class="box"><div class="box-top"><b>OpenStreetMap tile servers</b><span class="pill live">Live</span></div><p>Map tiles loaded by Leaflet in the browser (allowed in the Content Security Policy).</p></div>
         <div class="box"><div class="box-top"><b>Auto-seed on boot</b><span class="pill sim">Simulated</span></div><p>Render's free disk is temporary, so an empty database is refilled with made-up sample data at start-up.</p></div>
       </div>
@@ -140,6 +140,8 @@
         <div class="box"><div class="box-top"><b>Incident map</b><span class="pill live">Live</span></div><p>Leaflet + OpenStreetMap pins colored by case status.</p></div>
         <div class="box"><div class="box-top"><b>Monthly reports</b><span class="pill live">Live</span></div><p>Summary by category, purok and status; print, CSV, PDF.</p></div>
         <div class="box"><div class="box-top"><b>Users, audit trail</b><span class="pill live">Live</span></div><p>Captain-only pages for approvals and the activity log.</p></div>
+        <div class="box"><div class="box-top"><b>Lupon and case documents</b><span class="pill live">Live</span></div><p>Entry page panel for hearings, settlement, 15-day deadlines, Pangkat referral; PDFs for summons, kasunduan, certificate to file action and certified copy; attachments.</p></div>
+        <div class="box"><div class="box-top"><b>My account, person records</b><span class="pill live">Live</span></div><p>Change password, see and end other sessions; search past cases by person name (office only).</p></div>
         <div class="box"><div class="box-top"><b>core.js</b><span class="pill live">Live</span></div><p>Shared <code>api()</code> fetch wrapper, HTML escaping, toasts, dialogs, form errors.</p></div>
       </div>
     </section>
@@ -150,10 +152,10 @@
       <div class="grid">
         <div class="box"><div class="box-top"><b>server.js / app.js</b><span class="pill live">Live</span></div><p>Reads <code>PORT</code>, auto-seeds, builds the app, mounts pages and <code>/api</code>.</p></div>
         <div class="box"><div class="box-top"><b>Middleware</b><span class="pill live">Live</span></div><p><code>helmet</code>, <code>cors</code> (third-party) · <code>express.json</code>, <code>cookieParser</code> · custom logger, <code>loadUser</code>, <code>requireRole</code>, rate limit, validation · error handler.</p></div>
-        <div class="box"><div class="box-top"><b>Routes (/api)</b><span class="pill live">Live</span></div><p>auth, users, incidents, patrols, reports, puroks, meta, psgc, geo, audit, health.</p></div>
+        <div class="box"><div class="box-top"><b>Routes (/api)</b><span class="pill live">Live</span></div><p>auth, users, incidents (with hearings, documents, attachments, people), patrols, reports, puroks, meta, psgc, geo, audit, backups, health.</p></div>
         <div class="box"><div class="box-top"><b>Controllers</b><span class="pill live">Live</span></div><p>Parse the request, call a service, send JSON with the right status code.</p></div>
         <div class="box"><div class="box-top"><b>Rule services</b><span class="pill live">Live</span></div><p><code>incidentRules</code>, <code>patrolRules</code>, <code>reportRules</code>: pure functions, fully unit-tested.</p></div>
-        <div class="box"><div class="box-top"><b>Data services</b><span class="pill live">Live</span></div><p>incident, patrol, user, report, audit (EventEmitter), PDF/CSV export.</p></div>
+        <div class="box"><div class="box-top"><b>Data services</b><span class="pill live">Live</span></div><p>incident, patrol, user, report, audit (EventEmitter), session, login guard, attachment, case documents (PDF), backup, report export.</p></div>
         <div class="box"><div class="box-top"><b>External API services</b><span class="pill live">Live</span></div><p><code>psgcService</code>, <code>geocodeService</code>: timeout, cache, throttle, friendly errors.</p></div>
         <div class="box"><div class="box-top"><b>db/index.js</b><span class="pill live">Live</span></div><p>Built-in <code>node:sqlite</code> with a small wrapper: named parameters, transactions.</p></div>
         <div class="box"><div class="box-top"><b>Utils</b><span class="pill live">Live</span></div><p>validate, dates, password (scrypt), token (HMAC), codes (crypto), csv, cache, http.</p></div>
@@ -168,10 +170,13 @@
         <div class="box"><div class="box-top"><b>incidents</b><span class="pill live">Live</span></div><p>blotter no., category, narrative, date/time, purok, pin, status.</p></div>
         <div class="box"><div class="box-top"><b>incident_parties</b><span class="pill live">Live</span></div><p>complainant, respondent, witness.</p></div>
         <div class="box"><div class="box-top"><b>incident_status_history</b><span class="pill live">Live</span></div><p>Every status change with remarks and who did it.</p></div>
-        <div class="box"><div class="box-top"><b>patrol_shifts / patrol_members</b><span class="pill live">Live</span></div><p>Day, night, graveyard shifts and the tanods on each.</p></div>
+        <div class="box"><div class="box-top"><b>patrol_shifts / patrol_members</b><span class="pill live">Live</span></div><p>Day, afternoon, graveyard shifts and the tanods on each.</p></div>
         <div class="box"><div class="box-top"><b>patrol_entries</b><span class="pill live">Live</span></div><p>Time-stamped rounds and observations.</p></div>
+        <div class="box"><div class="box-top"><b>hearings / settlements</b><span class="pill live">Live</span></div><p>Lupon meetings (mediation or Pangkat) with their result; signed kasunduan with the 10-day repudiation period.</p></div>
+        <div class="box"><div class="box-top"><b>attachments</b><span class="pill live">Live</span></div><p>Photos and PDFs for an entry; the file itself is saved under a random name in the uploads folder.</p></div>
+        <div class="box"><div class="box-top"><b>sessions / login_failures</b><span class="pill live">Live</span></div><p>One row per login so logout and password changes end it on the server; wrong passwords per username for the lockout.</p></div>
         <div class="box"><div class="box-top"><b>puroks</b><span class="pill sim">Simulated</span></div><p>7 sample puroks with made-up names and approximate map points.</p></div>
-        <div class="box"><div class="box-top"><b>audit_logs</b><span class="pill live">Live</span></div><p>Logins, creates, edits, status changes, deletions.</p></div>
+        <div class="box"><div class="box-top"><b>audit_logs</b><span class="pill live">Live</span></div><p>Logins, creates, edits, status changes, voids, downloads, prints, backups.</p></div>
       </div>
     </section>
     <div class="connector"><span>HTTPS · fetch with AbortSignal.timeout(5000) · server side only</span></div>
@@ -191,7 +196,7 @@
     <p class="sub">Same commands everywhere: <code>npm start</code> (installs, then starts), <code>npm run dev</code>, <code>npm test</code>.</p>
     <div class="pipeline">
       <div class="step"><h3>Local development</h3><p><code>npm run dev</code> on localhost:3000, restarts on save. <code>npm test</code> before every push.</p><span class="pill live">Live</span></div>
-      <div class="step"><h3>GitHub</h3><p>Feature branches, pull requests reviewed by a teammate, merge to <code>main</code>.</p><span class="pill inactive">Inactive</span></div>
+      <div class="step"><h3>GitHub</h3><p>Feature branches, pull requests reviewed and merged by a teammate into <code>main</code>.</p><span class="pill live">Live</span></div>
       <div class="step"><h3>Render build</h3><p>Runs <code>npm start</code>: <code>prestart</code> runs <code>npm install</code>, then <code>node src/server.js</code>.</p><span class="pill inactive">Inactive</span></div>
       <div class="step"><h3>Live URL</h3><p>https://&lt;group-app&gt;.onrender.com. Open it a few minutes before presenting (cold start).</p><span class="pill planned">Planned</span></div>
     </div>
@@ -213,14 +218,13 @@
         </ol>
       </div>
       <div class="flow">
-        <h3>B. Settling or endorsing a case</h3>
+        <h3>B. A case before the Lupon</h3>
         <ol>
-          <li>Secretary opens the entry; <code>GET /api/incidents/:id</code> returns <code>permissions.nextStatuses</code> for their role.</li>
-          <li>Secretary picks <em>Under mediation</em>, later <em>Settled</em> with the settlement terms as remarks.</li>
-          <li><code>PATCH /api/incidents/:id/status</code> → <code>checkTransition()</code> checks the move, the role (403) and the remarks (400).</li>
-          <li>A transaction updates the status and adds a row to <code>incident_status_history</code>.</li>
-          <li>If talks fail, only the captain may choose <em>Endorsed to police</em>; the case becomes read-only.</li>
-          <li>The monthly report counts it in the settlement rate, CSV and PDF.</li>
+          <li>Secretary moves a filed entry to <em>Under mediation</em>: <code>PATCH /api/incidents/:id/status</code>; <code>checkTransition()</code> checks the move and the role (403), and the 15-day mediation clock starts.</li>
+          <li>Secretary schedules a hearing (<code>POST /api/incidents/:id/hearings</code>) and prints the summons PDF; the dashboard lists the nearest deadlines.</li>
+          <li>If the parties agree, the status becomes <em>Settled</em>: a transaction saves the kasunduan in <code>settlements</code> with a 10-day repudiation period and adds a row to <code>incident_status_history</code>.</li>
+          <li>If not, the case goes to the Pangkat (another 15 days, extendable once); if that fails, only the captain issues the certificate to file action or endorses it to the police.</li>
+          <li>The monthly report counts it in the settlement rate and the exports.</li>
         </ol>
       </div>
       <div class="flow">
@@ -264,9 +268,7 @@
         <h3>Missing features</h3>
         <ul>
           <li>SMS or email alerts to the captain when a serious case is filed.</li>
-          <li>Photo attachments on blotter entries (would need a free storage service such as Cloudinary).</li>
-          <li>Printable Katarungang Pambarangay forms (summons, certificate to file action).</li>
-          <li>Offline mode for patrols with no signal.</li>
+          <li>Full offline mode for patrols with no signal (only new blotter entries are kept as drafts on the device).</li>
         </ul>
       </div>
       <div class="card">
@@ -274,7 +276,7 @@
         <ul>
           <li>Render's free tier has no permanent disk: the SQLite file resets on redeploy and is re-seeded. A hosted database is the next step for real use.</li>
           <li>Puroks and map points are sample data, not surveyed boundaries.</li>
-          <li>Sessions are signed cookies with a 12-hour life; there is no "log out everywhere" button.</li>
+          <li>Uploaded files and daily backups are kept on the server disk, so on the free tier they are also lost when the service restarts.</li>
         </ul>
       </div>
     </div>
