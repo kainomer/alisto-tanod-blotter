@@ -389,7 +389,7 @@ npm test > docs/test-results.txt
 npm run test:slop              # engineered vs. AI slop comparison
 ```
 
-**164 tests, all passing** (see [`docs/test-results.txt`](docs/test-results.txt)). Add a screenshot of `npm test` from your own PC as `docs/screenshots/10-npm-test.png`.
+**176 tests, all passing** (see [`docs/test-results.txt`](docs/test-results.txt)). Add a screenshot of `npm test` from your own PC as `docs/screenshots/10-npm-test.png`.
 
 | Test file | What it covers |
 |---|---|
@@ -400,10 +400,10 @@ npm run test:slop              # engineered vs. AI slop comparison
 | `test/password-token.test.js` | **Resolved and rejected Promises** for scrypt hashing, password policy, signed and forged session tokens |
 | `test/psgc.test.js` | PSGC with **mocked `fetch`**: live answer, cache, offline fallback, 503, timeout, invalid code, `fs.readFile` callback |
 | `test/geocode.test.js` | Nominatim with **mocked `fetch`**: mapping, User-Agent, cache, 429, timeout, 1-request-per-second throttle |
-| `test/api.auth.test.js` | Login (200/400/401/403), register (201/400/409, role cannot be self-assigned), logout, forged cookie |
-| `test/api.incidents.test.js` | Search and filters, 404/400 ids, create 201, validation 400, 415, edit 200/403, status workflow, delete 403/204/404 |
+| `test/api.auth.test.js` | Login (200/400/401/403), register (201/400/409, role cannot be self-assigned), logout ends the session on the server, change password, lockout after 5 wrong passwords, disabled accounts, forged cookie |
+| `test/api.incidents.test.js` | Search and filters, 404/400 ids, create 201, validation 400, 415, edit 200/403, status workflow, void instead of delete (405 on DELETE, captain only, reason required), Lupon hearings, settlement and repudiation, certified copy PDF, attachments (real image vs. fake file), privacy masking for tanods, person lookup |
 | `test/api.patrols.test.js` | Scheduling 201/400/403/409, full lifecycle, entry time rule, delete permissions |
-| `test/api.users-reports.test.js` | Captain-only users API, 20+ users per role, reports JSON/CSV/PDF, mocked geo search 200 and 502, helmet headers |
+| `test/api.users-reports.test.js` | Captain-only users API, 1 captain and 20+ secretaries and tanods, reports JSON/CSV/PDF, mocked geo search 200 and 502, helmet headers |
 | `test/api.fetch.test.js` | Starts the app on a free port and calls it with the built-in `fetch` (200, 400, 404) |
 
 Each test file runs in its own process with an in-memory database, so tests never touch `data/tanod.db` or the internet.
@@ -448,7 +448,7 @@ Each test file runs in its own process with an in-memory database, so tests neve
 | Accessibility | Placeholder-only inputs, low contrast on purple | Labels, skip link, focus outlines, `aria-live`, AA contrast, keyboard friendly |
 | Responsiveness | Fixed 900 px sections, sideways scrolling | Mobile-first, drawer menu, tables become cards |
 | Performance | Loads all rows, page reload after every save | Paging, SQL indexes, cached outside APIs, debounced search |
-| Tests | None | 164 `node:test` + Supertest tests |
+| Tests | None | 176 `node:test` + Supertest tests |
 | Documentation | None | This README, endpoint table, architecture page |
 
 ## 15. AI usage disclosure
