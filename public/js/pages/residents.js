@@ -22,7 +22,12 @@ function tabsHtml(counts) {
   const total = Object.values(counts ?? {}).reduce((a, b) => a + b, 0);
   return TABS.map((t) => {
     const n = t.value ? counts?.[t.value] ?? 0 : total;
-    return `<button type="button" class="btn btn-sm ${current === t.value ? 'btn-primary' : 'btn-secondary'}" data-tab="${t.value}" aria-pressed="${current === t.value}">${esc(t.label)} <span class="ml-1 opacity-75">${n}</span></button>`;
+    // The waiting list is the office's to-do list, so its count stands out while it has people in it.
+    const urgent = t.value === 'unverified' && n > 0 && current !== t.value;
+    const count = urgent
+      ? `<span class="ml-1 rounded-full bg-amber-400 px-1.5 text-xs font-bold text-civic-950">${n}</span>`
+      : `<span class="ml-1 opacity-75">${n}</span>`;
+    return `<button type="button" class="btn btn-sm ${current === t.value ? 'btn-primary' : 'btn-secondary'}" data-tab="${t.value}" aria-pressed="${current === t.value}">${esc(t.label)} ${count}</button>`;
   }).join('');
 }
 

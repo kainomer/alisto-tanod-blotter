@@ -178,7 +178,7 @@ export function getIncident(id, user) {
     kp: kpSummary(incident, now),
     personal_details_hidden: !showDetails,
     // Case updates for the complainants (office only: it lists their contact details).
-    complainant_updates: office ? updatesForIncident(id) : undefined,
+    complainant_updates: office ? updatesForIncident(id, user) : undefined,
     id_check: { on_hold: idHold, waiting: waitingIds.map((w) => ({ full_name: w.full_name, resident_id: w.resident_id, id_status: w.id_status ?? 'unverified' })) },
     permissions: user
       ? {

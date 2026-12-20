@@ -53,7 +53,7 @@ export async function geoReverse(req, res) {
 
 export function audit(req, res) {
   const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
-  const entity = ['incident', 'patrol', 'user'].includes(req.query.entity) ? req.query.entity : undefined;
+  const entity = ['incident', 'patrol', 'user', 'resident', 'report', 'database'].includes(req.query.entity) ? req.query.entity : undefined;
   res.json(listAudit({ page, limit: 50, entity }));
 }
 

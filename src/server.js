@@ -8,6 +8,7 @@ import { closeDb, getDb, isEmpty } from './db/index.js';
 import { seedDatabase } from './db/seed.js';
 import { setupRealDatabase } from './db/setup.js';
 import { scheduleDailyBackups } from './services/backupService.js';
+import { scheduleHearingReminders } from './services/notificationService.js';
 
 async function main() {
   for (const dir of ['logs', 'exports', 'data']) fs.mkdirSync(path.join(ROOT, dir), { recursive: true });
@@ -35,6 +36,7 @@ async function main() {
     console.warn('[warn] DEMO_MODE is on in production: the login page shows the sample accounts. Set DEMO_MODE=false for real use.');
   }
   if (process.env.BACKUPS !== 'false') scheduleDailyBackups();
+  scheduleHearingReminders();
 
   const app = createApp();
   const server = app.listen(config.port, () => {

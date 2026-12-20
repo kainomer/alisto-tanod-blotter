@@ -18,27 +18,88 @@ const ROLE_STYLE = {
 const row = (label, value) => `<div><dt class="text-xs font-semibold uppercase tracking-wide muted">${esc(label)}</dt><dd class="mt-0.5 text-sm">${value || '<span class="muted">-</span>'}</dd></div>`;
 
 function idPanel(r) {
+  const hasDetails = Boolean(r.id_type && r.id_number);
   const photo = r.has_id_photo
     ? `<a href="/api/residents/${r.id}/id-photo" target="_blank" rel="noopener" class="block">
          <img src="/api/residents/${r.id}/id-photo" alt="Photo of the ${esc(r.id_type_label ?? 'ID')} of ${esc(r.full_name)}" class="max-h-56 w-full rounded-lg border border-slate-200 bg-slate-50 object-contain dark:border-night-3 dark:bg-night-2" data-id-img>
          <span class="mt-1 block text-xs muted">Open the full image (each view is recorded in the audit trail)</span></a>`
-    : '<p class="rounded-lg border border-dashed border-slate-300 px-3 py-6 text-center text-sm muted dark:border-night-3">No photo of the ID on file. Recording the ID type and number is enough to verify.</p>';
-  const decision = r.id_status === 'verified'
-    ? `<p class="text-sm">Verified by <strong>${esc(r.verified_by_name ?? '-')}</strong> on ${formatDateTime(r.verified_at)}.</p>`
-    : r.id_status === 'rejected'
-      ? `<p class="text-sm text-rose-800 dark:text-rose-300">Rejected by ${esc(r.verified_by_name ?? '-')} on ${formatDateTime(r.verified_at)}: ${esc(r.id_note ?? '')}</p>`
-      : '<p class="text-sm">Check the ID against the person in front of you, then verify it.</p>';
+    : '<p class="text-xs muted">No photo on file. A photo is optional: recording the ID type and number is enough.</p>';
+  let decision;
+  if (r.id_status === 'verified') {
+    decision = `<p class="text-sm">Verified by <strong>${esc(r.verified_by_name ?? '-')}</strong> on ${formatDateTime(r.verified_at)}.</p>`;
+  } else if (r.id_status === 'rejected') {
+    decision = `<p class="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-900 ring-1 ring-rose-200 dark:bg-rose-950/50 dark:text-rose-200 dark:ring-rose-800">Rejected by ${esc(r.verified_by_name ?? '-')} on ${formatDateTime(r.verified_at)}: ${esc(r.id_note ?? '')}</p>`;
+  } else {
+    decision = '';
+  }
+  // While the ID is not verified, show the two steps in order so the next action is obvious.
+  const steps = r.id_status === 'verified'
+    ? ''
+    : `<ol class="space-y-3">
+        <li class="flex gap-3">
+          <span class="step-dot ${hasDetails ? 'step-done' : 'step-now'}">${hasDetails ? '✓' : '1'}</span>
+          <div class="min-w-0 flex-1">
+            <p class="text-sm font-semibold">Record the ID they presented</p>
+            ${hasDetails
+              ? `<p class="text-sm">${esc(r.id_type_label)} · <span class="font-mono">${esc(r.id_number)}</span></p>`
+              : '<p class="text-sm muted">Ask for one valid ID and copy its type and number.</p><button type="button" class="btn btn-primary btn-sm mt-2" data-act="edit">Add ID details</button>'}
+          </div>
+        </li>
+        <li class="flex gap-3">
+          <span class="step-dot ${hasDetails ? 'step-now' : 'step-later'}">2</span>
+          <div class="min-w-0 flex-1">
+            <p class="text-sm font-semibold ${hasDetails ? '' : 'muted'}">Check it against the person, then verify</p>
+            <div class="mt-2 flex flex-wrap gap-2">
+              <button type="button" class="btn btn-primary btn-sm" data-act="verify" ${hasDetails ? '' : 'disabled'}>Verify ID</button>
+              ${r.id_status !== 'rejected' ? `<button type="button" class="btn btn-secondary btn-sm" data-act="reject" ${hasDetails ? '' : 'disabled'}>Reject ID</button>` : ''}
+            </div>
+          </div>
+        </li>
+      </ol>`;
   return `<section class="card" aria-labelledby="id-title">
     <div class="card-head"><h2 class="card-title" id="id-title">Valid ID</h2>${idBadge(r.id_status, r.id_status_label)}</div>
     <div class="card-body space-y-4">
-      <dl class="grid gap-3 sm:grid-cols-2">${row('ID type', esc(r.id_type_label ?? ''))}${row('ID number', r.id_number ? `<span class="font-mono">${esc(r.id_number)}</span>` : '')}</dl>
-      ${photo}
       ${decision}
-      <div class="flex flex-wrap gap-2">
-        ${r.id_status !== 'verified' ? `<button type="button" class="btn btn-primary btn-sm" data-act="verify" ${r.id_type && r.id_number ? '' : 'disabled title="Record the ID type and number first"'}>Verify ID</button>` : ''}
-        ${r.id_status !== 'rejected' ? '<button type="button" class="btn btn-secondary btn-sm" data-act="reject">Reject ID</button>' : ''}
-        <label class="btn btn-secondary btn-sm cursor-pointer">${r.has_id_photo ? 'Replace photo' : 'Upload photo'}<input type="file" class="sr-only" accept="image/jpeg,image/png,image/webp,application/pdf" data-act="photo"></label>
+      ${r.id_status === 'verified' ? `<dl class="grid gap-3 sm:grid-cols-2">${row('ID type', esc(r.id_type_label ?? ''))}${row('ID number', `<span class="font-mono">${esc(r.id_number ?? '')}</span>`)}</dl>` : steps}
+      <div class="border-t border-slate-100 pt-3 dark:border-night-3">
+        ${photo}
+        <label class="btn btn-ghost btn-sm mt-2 cursor-pointer">${r.has_id_photo ? 'Replace photo' : 'Upload a photo of the ID'}<input type="file" class="sr-only" accept="image/jpeg,image/png,image/webp,application/pdf" data-act="photo"></label>
       </div>
+    </div>
+  </section>`;
+}
+
+// Where case updates come from: the "Complainant updates" card of each blotter entry.
+function updatesPanel(data) {
+  const r = data.resident;
+  const open = data.cases.filter((c) => c.party_role === 'complainant' && !c.voided_at && ['filed', 'under_mediation'].includes(c.status));
+  const reach = [r.contact_no && 'text', r.email && 'email'].filter(Boolean);
+  const consent = r.notify_ok
+    ? '<span class="badge badge-verified">Agreed to updates</span>'
+    : '<span class="badge badge-unverified">No consent yet</span>';
+  const consentNote = r.notify_ok && r.consent_at
+    ? `<p class="text-xs muted">Agreed on ${formatDateTime(r.consent_at)}${r.consent_by_name ? `, recorded by ${esc(r.consent_by_name)}` : ''}.</p>`
+    : '';
+  let body;
+  if (!open.length) {
+    body = '<p class="text-sm muted">No open case where this person is the complainant. Updates are for cases still filed or in mediation.</p>';
+  } else if (!reach.length) {
+    body = '<p class="text-sm">Add a mobile number or email first.</p><button type="button" class="btn btn-secondary btn-sm mt-2" data-act="edit">Add mobile or email</button>';
+  } else {
+    body = `<p class="text-sm">Open a case below to send a <strong>${reach.join(' or ')}</strong> update:</p>
+      <ul class="mt-2 space-y-1.5">${open
+        .map((c) => `<li><a class="btn btn-secondary btn-sm w-full justify-between" href="/incidents/${c.incident_id}#updates"><span class="truncate">${esc(c.blotter_no)}</span><span aria-hidden="true">Send update →</span></a></li>`)
+        .join('')}</ul>`;
+  }
+  return `<section class="card" aria-labelledby="cu-title">
+    <div class="card-head"><h2 class="card-title" id="cu-title">Case updates</h2>${consent}</div>
+    <div class="card-body space-y-3">
+      <dl class="grid gap-3">${row('Mobile no.', esc(r.contact_no ?? ''))}${row('Email', esc(r.email ?? ''))}</dl>
+      ${consentNote}
+      <div class="border-t border-slate-100 pt-3 dark:border-night-3">${body}</div>
+      <p class="text-xs muted">${r.notify_ok
+        ? 'Automatic email and text also go out on every case update.'
+        : 'Nothing is sent automatically until they agree. Ask them, then tick the consent box in Edit details.'}</p>
     </div>
   </section>`;
 }
@@ -68,36 +129,45 @@ function render(data) {
     .filter(([, n]) => n)
     .map(([role, n]) => `<span class="rounded-md px-2 py-0.5 text-xs font-semibold ${ROLE_STYLE[role]}">${n} as ${role}</span>`)
     .join(' ');
+  const facts = [
+    r.is_resident ? esc(r.purok_name ?? 'Bolasi') : 'Not from Bolasi',
+    r.age !== null && r.age !== undefined ? `${r.age} yrs` : '',
+    r.sex === 'M' ? 'Male' : r.sex === 'F' ? 'Female' : '',
+  ].filter(Boolean).join(' · ');
   view.innerHTML = `
-    <div class="flex flex-wrap items-start justify-between gap-4">
-      <div>
-        <h1 class="page-title">${esc(r.full_name)}</h1>
-        <p class="page-sub">${r.is_resident ? `Resident of ${esc(r.purok_name ?? 'Bolasi')}` : 'Not a resident of Bolasi'} · registered by ${esc(r.created_by_name ?? '-')} on ${formatDate(r.created_at)}</p>
+    <header class="flex flex-wrap items-start justify-between gap-4">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2"><h1 class="page-title">${esc(r.full_name)}</h1>${idBadge(r.id_status, r.id_status_label)}</div>
+        <p class="page-sub">${facts}</p>
         <div class="mt-2 flex flex-wrap gap-1.5">${counts}${data.counts.respondent >= 2 ? '<span class="badge badge-endorsed_police">Repeat respondent</span>' : ''}</div>
       </div>
-      <button type="button" class="btn btn-secondary" data-act="edit">Edit details</button>
-    </div>
-    ${data.on_hold ? `<p class="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:ring-amber-800" role="status"><strong>${data.on_hold} case${data.on_hold > 1 ? 's are' : ' is'} on hold</strong> until this person's ID is verified. Mediation, hearings and certified copies wait for it.</p>` : ''}
-    ${!r.is_resident ? '<p class="mt-4 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900 ring-1 ring-sky-200 dark:bg-sky-950/50 dark:text-sky-200 dark:ring-sky-800">Not from Bolasi: if the other party also lives in another town, the dispute may not be covered by the Lupon. Refer it to the police or the proper office.</p>' : ''}
-    <div class="mt-6 grid gap-6 lg:grid-cols-5">
-      <section class="card lg:col-span-2" aria-labelledby="pd-title">
-        <div class="card-head"><h2 class="card-title" id="pd-title">Personal details</h2></div>
-        <dl class="card-body grid gap-3">
-          ${row('Birthdate', r.birthdate ? `${formatDate(r.birthdate)}${r.age !== null ? ` (${r.age} yrs)` : ''}` : '')}
-          ${row('Sex', r.sex === 'M' ? 'Male' : r.sex === 'F' ? 'Female' : '')}
-          ${row('Mobile no.', esc(r.contact_no ?? ''))}
-          ${row('Email', esc(r.email ?? ''))}
-          ${row('Case updates by text and email', r.notify_ok ? 'Agreed' : 'Not agreed (nothing is sent automatically)')}
-          ${row('Address', esc(r.address ?? ''))}
-        </dl>
-      </section>
-      <div class="lg:col-span-3">${idPanel(r)}</div>
-    </div>
-    <section class="card mt-6" aria-labelledby="cases-title">
-      <div class="card-head"><h2 class="card-title" id="cases-title">Blotter records (${data.cases.length})</h2>
-        <a class="btn btn-secondary btn-sm" href="/incidents/new?resident=${r.id}">New entry for this person</a></div>
-      ${casesHtml(data)}
-    </section>`;
+      <div class="flex flex-wrap gap-2">
+        <a class="btn btn-secondary" href="/incidents/new?resident=${r.id}">New entry</a>
+        <button type="button" class="btn btn-secondary" data-act="edit">Edit details</button>
+      </div>
+    </header>
+    ${data.on_hold ? `<p class="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:ring-amber-800" role="status"><strong>${data.on_hold} case${data.on_hold > 1 ? 's are' : ' is'} on hold.</strong> Mediation, hearings and certified copies wait until this person's ID is verified below.</p>` : ''}
+    ${!r.is_resident ? '<p class="mt-4 rounded-lg bg-sky-50 px-4 py-3 text-sm text-sky-900 ring-1 ring-sky-200 dark:bg-sky-950/50 dark:text-sky-200 dark:ring-sky-800">Not from Bolasi: if the other party also lives in another town, the dispute may not be covered by the Lupon. Refer it to the police or the proper office.</p>' : ''}
+    <div class="mt-6 grid gap-6 lg:grid-cols-3">
+      <div class="space-y-6 lg:col-span-2">
+        ${idPanel(r)}
+        <section class="card" aria-labelledby="cases-title">
+          <div class="card-head"><h2 class="card-title" id="cases-title">Blotter records (${data.cases.length})</h2></div>
+          ${casesHtml(data)}
+        </section>
+      </div>
+      <div class="space-y-6">
+        ${updatesPanel(data)}
+        <section class="card" aria-labelledby="pd-title">
+          <div class="card-head"><h2 class="card-title" id="pd-title">Personal details</h2></div>
+          <dl class="card-body grid gap-3">
+            ${row('Birthdate', r.birthdate ? formatDate(r.birthdate) : '')}
+            ${row('Address', esc(r.address ?? ''))}
+            ${row('Registered', `${esc(r.created_by_name ?? '-')}, ${formatDate(r.created_at)}`)}
+          </dl>
+        </section>
+      </div>
+    </div>`;
 }
 
 async function load() {

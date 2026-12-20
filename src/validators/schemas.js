@@ -139,6 +139,9 @@ export const idDecisionSchema = {
 export const manualNoticeSchema = {
   channel: { type: 'enum', required: true, values: ['email_manual', 'sms_manual'], label: 'Channel' },
   resident_id: { type: 'int', required: true, min: 1, label: 'Complainant' },
+  template: { type: 'string', max: 40, label: 'Message' },
+  subject: { type: 'string', max: 200, label: 'Subject' },
+  body: { type: 'string', min: 10, max: 2000, label: 'Message' },
 };
 
 export const incidentSchema = {

@@ -24,8 +24,8 @@ function actionsHtml(u) {
   if (u.status === 'active') buttons.push(`<button type="button" class="btn btn-secondary btn-sm" data-act="disable" data-id="${u.id}">Disable</button>`);
   if (u.status === 'disabled') buttons.push(`<button type="button" class="btn btn-secondary btn-sm" data-act="enable" data-id="${u.id}">Enable</button>`);
   buttons.push(`<button type="button" class="btn btn-ghost btn-sm" data-act="edit" data-id="${u.id}">Edit</button>`);
-  buttons.push(`<button type="button" class="btn btn-ghost btn-sm text-rose-700 dark:text-rose-400" data-act="delete" data-id="${u.id}">Delete</button>`);
-  return `<div class="flex flex-wrap justify-end gap-1">${buttons.join('')}</div>`;
+  buttons.push(`<button type="button" class="btn btn-ghost btn-sm text-slate-500 hover:text-rose-700 dark:hover:text-rose-400" data-act="delete" data-id="${u.id}">Delete</button>`);
+  return `<div class="flex flex-nowrap items-center justify-end gap-1 whitespace-nowrap">${buttons.join('')}</div>`;
 }
 
 function rowHtml(u) {

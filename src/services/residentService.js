@@ -67,7 +67,7 @@ export function ageFrom(birthdate, today = nowPH().slice(0, 10)) {
 }
 
 const SELECT = `
-  SELECT r.*, p.name AS purok_name, vu.full_name AS verified_by_name, cu.full_name AS created_by_name,
+  SELECT r.*, p.name AS purok_name, vu.full_name AS verified_by_name, cu.full_name AS created_by_name, ku.full_name AS consent_by_name,
          (SELECT COUNT(*) FROM incident_parties x JOIN incidents i ON i.id = x.incident_id
             WHERE x.resident_id = r.id AND i.voided_at IS NULL) AS case_count,
          (SELECT COUNT(*) FROM incident_parties x JOIN incidents i ON i.id = x.incident_id
@@ -75,7 +75,8 @@ const SELECT = `
   FROM residents r
   LEFT JOIN puroks p ON p.id = r.purok_id
   LEFT JOIN users vu ON vu.id = r.verified_by
-  LEFT JOIN users cu ON cu.id = r.created_by`;
+  LEFT JOIN users cu ON cu.id = r.created_by
+  LEFT JOIN users ku ON ku.id = r.consent_by`;
 
 /** What a user may see of a resident: tanods get the name, purok and ID status only. */
 function view(row, user) {
@@ -104,6 +105,8 @@ function view(row, user) {
     contact_no: row.contact_no,
     email: row.email,
     notify_ok: Boolean(row.notify_ok),
+    consent_at: row.consent_at,
+    consent_by_name: row.consent_by_name,
     address: row.address,
     id_note: row.id_note,
     verified_by_name: row.verified_by_name,
@@ -200,14 +203,18 @@ export function createResident(data, user) {
   const now = nowPH();
   const info = getDb()
     .prepare(
-      `INSERT INTO residents (full_name, birthdate, sex, contact_no, email, notify_ok, address, purok_id, is_resident, id_type, id_number,
-         created_by, created_at, updated_at)
-       VALUES (@full_name, @birthdate, @sex, @contact_no, @email, @notify_ok, @address, @purok_id, @is_resident, @id_type, @id_number,
-         @created_by, @now, @now)`,
+      `INSERT INTO residents (full_name, birthdate, sex, contact_no, email, notify_ok, consent_at, consent_by, address, purok_id, is_resident,
+         id_type, id_number, created_by, created_at, updated_at)
+       VALUES (@full_name, @birthdate, @sex, @contact_no, @email, @notify_ok, @consent_at, @consent_by, @address, @purok_id, @is_resident,
+         @id_type, @id_number, @created_by, @now, @now)`,
     )
-    .run({ ...data, full_name: data.full_name.replace(/\s+/g, ' '), is_resident: data.is_resident !== false, created_by: user.id, now });
+    .run({
+      ...data, full_name: data.full_name.replace(/\s+/g, ' '), is_resident: data.is_resident !== false, created_by: user.id, now,
+      consent_at: data.notify_ok ? now : null, consent_by: data.notify_ok ? user.id : null,
+    });
   const id = info.lastInsertRowid;
   audit({ userId: user.id, action: 'resident:create', entity: 'resident', entityId: id });
+  if (data.notify_ok) audit({ userId: user.id, action: 'resident:consent_given', entity: 'resident', entityId: id });
   return view(findRow(id), user);
 }
 
@@ -220,16 +227,24 @@ export function updateResident(id, data, user) {
   if (duplicate) throw new ConflictError(`Another record already has the name ${duplicate.full_name} with the same birthdate or address`);
   const idChanged = (data.id_type ?? null) !== row.id_type || (data.id_number ?? null) !== row.id_number;
   const resetStatus = idChanged && row.id_status !== 'unverified';
+  // Consent is proof, not just a checkbox: keep when it was given and who recorded it.
+  const consentChange = Boolean(data.notify_ok) === Boolean(row.notify_ok) ? null : data.notify_ok ? 'given' : 'withdrawn';
+  const now = nowPH();
   getDb()
     .prepare(
       `UPDATE residents SET full_name=@full_name, birthdate=@birthdate, sex=@sex, contact_no=@contact_no, email=@email,
          notify_ok=@notify_ok, address=@address,
+         ${consentChange ? 'consent_at=@consent_at, consent_by=@consent_by,' : ''}
          purok_id=@purok_id, is_resident=@is_resident, id_type=@id_type, id_number=@id_number, updated_at=@now
          ${resetStatus ? ", id_status='unverified', verified_by=NULL, verified_at=NULL, id_note=NULL" : ''}
        WHERE id=@id`,
     )
-    .run({ ...data, full_name: data.full_name.replace(/\s+/g, ' '), is_resident: data.is_resident !== false, id, now: nowPH() });
+    .run({
+      ...data, full_name: data.full_name.replace(/\s+/g, ' '), is_resident: data.is_resident !== false, id, now,
+      ...(consentChange ? { consent_at: consentChange === 'given' ? now : null, consent_by: consentChange === 'given' ? user.id : null } : {}),
+    });
   audit({ userId: user.id, action: 'resident:update', entity: 'resident', entityId: id, details: resetStatus ? { id_status: 'unverified' } : undefined });
+  if (consentChange) audit({ userId: user.id, action: `resident:consent_${consentChange}`, entity: 'resident', entityId: id });
   return view(findRow(id), user);
 }
 

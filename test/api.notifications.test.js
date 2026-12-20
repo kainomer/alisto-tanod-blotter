@@ -6,7 +6,8 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 
-const { flushNotifications, buildMessage, toE164 } = await import('../src/services/notificationService.js');
+const { flushNotifications, buildMessage, toE164, sendDueReminders } = await import('../src/services/notificationService.js');
+const { addMinutes, nowPH } = await import('../src/utils/dates.js');
 
 let tanod;
 let secretary;
@@ -156,6 +157,56 @@ describe('Updates sent from the secretary\'s own phone', () => {
   });
 });
 
+describe('Ready-made messages, consent proof and hearing reminders', () => {
+  test('the secretary gets ready-made messages and the edited one is what is recorded', async () => {
+    const { incident, resident } = await caseFor();
+    const person = (await secretary.get(`/api/incidents/${incident.id}`)).body.incident.complainant_updates.recipients[0];
+    const keys = person.templates.map((t) => t.key);
+    assert.equal(keys[0], 'status:filed');
+    assert.ok(keys.includes('visit_office'));
+    assert.ok(!keys.includes('bring_id'), 'no "bring your ID" message once the ID is verified');
+    assert.match(person.templates[0].text, /Shirley Padilla/, 'signed by the secretary, not "automatic"');
+    const body = 'Magandang araw po. Pakipunta po bukas sa barangay hall, 9 AM. Salamat po.';
+    const res = await secretary.post(`/api/incidents/${incident.id}/notifications`).send({ channel: 'sms_manual', resident_id: resident.id, template: 'visit_office', body });
+    assert.equal(res.status, 201);
+    const latest = (await secretary.get(`/api/incidents/${incident.id}`)).body.incident.complainant_updates.history[0];
+    assert.equal(latest.event, 'visit_office');
+  });
+
+  test('consent records when it was given and by whom, and is cleared when withdrawn', async () => {
+    const { resident } = await caseFor();
+    let r = (await secretary.get(`/api/residents/${resident.id}`)).body.resident;
+    assert.ok(r.consent_at);
+    assert.equal(r.consent_by_name, 'Shirley Padilla');
+    const { email, contact_no: mobile } = r;
+    await secretary.put(`/api/residents/${resident.id}`).send({
+      full_name: r.full_name, birthdate: r.birthdate, purok_id: r.purok_id, is_resident: true, id_type: r.id_type, id_number: r.id_number,
+      email, contact_no: mobile, notify_ok: false,
+    });
+    r = (await secretary.get(`/api/residents/${resident.id}`)).body.resident;
+    assert.equal(r.notify_ok, false);
+    assert.equal(r.consent_at, null);
+  });
+
+  test('a reminder goes out the day before a hearing, only once', async () => {
+    const { incident } = await caseFor();
+    await secretary.patch(`/api/incidents/${incident.id}/status`).send({ status: 'under_mediation' });
+    const when = addMinutes(nowPH(), 30 * 60).slice(0, 16);
+    assert.equal((await secretary.post(`/api/incidents/${incident.id}/hearings`).send({ scheduled_at: when, venue: 'Barangay Hall' })).status, 201);
+    await flushNotifications();
+    calls = [];
+    const later = addMinutes(nowPH(), 7 * 60);
+    assert.ok(sendDueReminders(later) >= 1);
+    await flushNotifications();
+    const sms = new URLSearchParams(calls.find((c) => c.url.includes('Messages.json')).body).get('Body');
+    assert.match(sms, /Paalala po: bukas na ang pagdinig/);
+    calls = [];
+    sendDueReminders(later);
+    await flushNotifications();
+    assert.equal(calls.length, 0, 'not sent twice');
+  });
+});
+
 describe('Message helpers', () => {
   test('toE164 turns PH mobile numbers into +63 format', () => {
     assert.equal(toE164('0917 123 4567'), '+639171234567');
@@ -164,7 +215,7 @@ describe('Message helpers', () => {
   });
   test('every case event has a message; unknown events have none', () => {
     const incident = { blotter_no: 'BLT-2026-0001-AAAA', title: 'Noise', cfa_no: 'CFA-2026-0001' };
-    for (const e of ['status:filed', 'status:under_mediation', 'status:settled', 'status:cfa_issued', 'status:endorsed_police', 'status:dismissed', 'hearing', 'id_verified', 'id_rejected']) {
+    for (const e of ['status:filed', 'status:under_mediation', 'status:settled', 'status:cfa_issued', 'status:endorsed_police', 'status:dismissed', 'hearing', 'id_verified', 'id_rejected', 'hearing_reminder', 'bring_id', 'visit_office']) {
       const m = buildMessage(incident, e, { scheduled_at: '2026-12-22 14:00' }, 'Ana');
       assert.ok(m.sms.includes('BLT-2026-0001-AAAA'), e);
       assert.ok(m.text.startsWith('Magandang araw po, Ana.'), e);
