@@ -1,19 +1,19 @@
-// Case updates for complainants: automatic email (Mailjet) and SMS (Twilio), consent, failures,
-// and the texts or emails the secretary sends from their own phone. Mailjet and Twilio are
+// Case updates for complainants by email (Mailjet): consent, failures,
+// and the texts or emails the secretary sends from their own phone. Mailjet is
 // replaced by a small local server, so no real message is ever sent by the tests.
 import { loginAs, setupApp, validIncident } from '../test-support/harness.js';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 
-const { flushNotifications, buildMessage, toE164, sendDueReminders } = await import('../src/services/notificationService.js');
+const { flushNotifications, buildMessage, sendDueReminders } = await import('../src/services/notificationService.js');
 const { addMinutes, nowPH } = await import('../src/utils/dates.js');
 
 let tanod;
 let secretary;
 let fake;
 let calls = [];
-let failSms = false;
+let failMail = false;
 
 before(async () => {
   fake = http.createServer((req, res) => {
@@ -21,20 +21,16 @@ before(async () => {
     req.on('data', (c) => { body += c; });
     req.on('end', () => {
       calls.push({ url: req.url, auth: req.headers.authorization, type: req.headers['content-type'], body });
-      if (req.url.includes('/Messages.json')) {
-        res.writeHead(failSms ? 400 : 201, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify(failSms ? { message: "The 'To' number is not a valid phone number." } : { sid: 'SM123' }));
-      } else {
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ Messages: [{ Status: 'success' }] }));
-      }
+      res.writeHead(failMail ? 400 : 200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(failMail
+        ? { Messages: [{ Status: 'error', Errors: [{ ErrorMessage: 'Recipient email is not valid' }] }] }
+        : { Messages: [{ Status: 'success' }] }));
     });
   });
   await new Promise((r) => fake.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${fake.address().port}`;
   Object.assign(process.env, {
     MAILJET_API_KEY: 'mj-key', MAILJET_SECRET_KEY: 'mj-secret', MAIL_FROM_EMAIL: 'barangay@example.com', MAILJET_API_URL: `${base}/v3.1/send`,
-    TWILIO_ACCOUNT_SID: 'AC123', TWILIO_AUTH_TOKEN: 'tw-token', TWILIO_FROM_NUMBER: '+15005550006', TWILIO_API_URL: base,
   });
   const app = await setupApp();
   [tanod, secretary] = await Promise.all([loginAs(app, 'tanod01'), loginAs(app, 'secretary01')]);
@@ -42,7 +38,7 @@ before(async () => {
 after(() => fake.close());
 beforeEach(() => {
   calls = [];
-  failSms = false;
+  failMail = false;
 });
 
 let counter = 0;
@@ -64,7 +60,7 @@ async function caseFor({ consent = true, email = 'complainant@example.com', mobi
 }
 
 describe('Automatic case updates', () => {
-  test('moving the case to mediation emails (Mailjet) and texts (Twilio) the complainant', async () => {
+  test('moving the case to mediation emails the complainant through Mailjet', async () => {
     const { incident } = await caseFor();
     const res = await secretary.patch(`/api/incidents/${incident.id}/status`).send({ status: 'under_mediation' });
     assert.equal(res.status, 200);
@@ -78,15 +74,11 @@ describe('Automatic case updates', () => {
     assert.match(sent.TextPart, /mediation/);
     assert.doesNotMatch(sent.TextPart, /SECRET NARRATIVE/, 'the narrative is never sent');
 
-    const sms = calls.find((c) => c.url === '/2010-04-01/Accounts/AC123/Messages.json');
-    assert.ok(sms, 'Twilio was called');
-    const form = new URLSearchParams(sms.body);
-    assert.equal(form.get('To'), '+639171234567');
-    assert.equal(form.get('From'), '+15005550006');
-    assert.match(form.get('Body'), new RegExp(incident.blotter_no));
+    assert.equal(sent.From.Email, 'barangay@example.com');
+    assert.match(sent.Subject, new RegExp(incident.blotter_no));
 
     const history = (await secretary.get(`/api/incidents/${incident.id}`)).body.incident.complainant_updates.history;
-    assert.deepEqual(history.filter((h) => h.event === 'status:under_mediation').map((h) => [h.channel, h.status]).sort(), [['email', 'sent'], ['sms', 'sent']]);
+    assert.deepEqual(history.filter((h) => h.event === 'status:under_mediation').map((h) => [h.channel, h.status]), [['email', 'sent']]);
   });
 
   test('a hearing date is sent too', async () => {
@@ -97,8 +89,8 @@ describe('Automatic case updates', () => {
     const res = await secretary.post(`/api/incidents/${incident.id}/hearings`).send({ scheduled_at: '2099-01-05 09:00', venue: 'Barangay Hall' });
     assert.equal(res.status, 201);
     await flushNotifications();
-    const sms = new URLSearchParams(calls.find((c) => c.url.includes('Messages.json')).body).get('Body');
-    assert.match(sms, /Jan 5, 2099, 9:00 AM/);
+    const mail = JSON.parse(calls.find((c) => c.url.includes('/v3.1/send')).body).Messages[0];
+    assert.match(mail.TextPart, /Jan 5, 2099, 9:00 AM/);
   });
 
   test('nothing is sent to a complainant who did not agree to receive updates', async () => {
@@ -108,29 +100,28 @@ describe('Automatic case updates', () => {
     assert.equal(calls.length, 0);
   });
 
-  test('a failed text is logged as failed and does not undo the case update', async () => {
+  test('a failed email is logged as failed and does not undo the case update', async () => {
     const { incident } = await caseFor();
-    failSms = true;
+    failMail = true;
     const res = await secretary.patch(`/api/incidents/${incident.id}/status`).send({ status: 'under_mediation' });
     assert.equal(res.status, 200);
     assert.equal(res.body.incident.status, 'under_mediation');
     await flushNotifications();
-    const sms = (await secretary.get(`/api/incidents/${incident.id}`)).body.incident.complainant_updates.history.find((h) => h.channel === 'sms');
-    assert.equal(sms.status, 'failed');
-    assert.match(sms.error, /not a valid phone number/);
+    const mail = (await secretary.get(`/api/incidents/${incident.id}`)).body.incident.complainant_updates.history.find((h) => h.channel === 'email');
+    assert.equal(mail.status, 'failed');
+    assert.match(mail.error, /Recipient email is not valid/);
   });
 
   test('without the keys, updates are logged as skipped and nothing leaves the server', async () => {
     const saved = { ...process.env };
     delete process.env.MAILJET_API_KEY;
-    delete process.env.TWILIO_AUTH_TOKEN;
     try {
       const { incident } = await caseFor();
       await secretary.patch(`/api/incidents/${incident.id}/status`).send({ status: 'under_mediation' });
       await flushNotifications();
       assert.equal(calls.length, 0);
       const updates = (await secretary.get(`/api/incidents/${incident.id}`)).body.incident.complainant_updates;
-      assert.deepEqual(updates.auto, { email: false, sms: false });
+      assert.deepEqual(updates.auto, { email: false });
       assert.ok(updates.history.every((h) => h.status === 'skipped'));
     } finally {
       Object.assign(process.env, saved);
@@ -138,18 +129,21 @@ describe('Automatic case updates', () => {
   });
 });
 
-describe('Updates sent from the secretary\'s own phone', () => {
-  test('the office logs a text it opened; tanods cannot; a missing email is refused', async () => {
-    const { resident, incident } = await caseFor({ email: null });
-    const body = { channel: 'sms_manual', resident_id: resident.id };
+describe('Updates sent from the secretary\'s own email app', () => {
+  test('the office logs an email it opened; tanods cannot; a missing email is refused', async () => {
+    const { resident, incident } = await caseFor();
+    const body = { channel: 'email_manual', resident_id: resident.id };
     assert.equal((await tanod.post(`/api/incidents/${incident.id}/notifications`).send(body)).status, 403);
     assert.equal((await secretary.post(`/api/incidents/${incident.id}/notifications`).send(body)).status, 201);
-    const noEmail = await secretary.post(`/api/incidents/${incident.id}/notifications`).send({ channel: 'email_manual', resident_id: resident.id });
-    assert.equal(noEmail.status, 400);
     const updates = (await secretary.get(`/api/incidents/${incident.id}`)).body.incident.complainant_updates;
     assert.equal(updates.history[0].status, 'opened');
-    assert.equal(updates.recipients[0].mobile, '+639171234567');
-    assert.match(updates.recipients[0].sms, /UPDATE - Naitala \(Filed\)/);
+    assert.match(updates.recipients[0].text, /Status: Naitala \(Filed\)/);
+    assert.equal(updates.recipients[0].sms, undefined, 'no text messages any more');
+    const noEmail = await caseFor({ email: null });
+    const res = await secretary.post(`/api/incidents/${noEmail.incident.id}/notifications`).send({ channel: 'email_manual', resident_id: noEmail.resident.id });
+    assert.equal(res.status, 400);
+    const sms = await secretary.post(`/api/incidents/${incident.id}/notifications`).send({ channel: 'sms_manual', resident_id: resident.id });
+    assert.equal(sms.status, 400, 'text channels are no longer accepted');
   });
   test('tanods do not get the complainants\' contact list', async () => {
     const { incident } = await caseFor();
@@ -167,7 +161,7 @@ describe('Ready-made messages, consent proof and hearing reminders', () => {
     assert.ok(!keys.includes('bring_id'), 'no "bring your ID" message once the ID is verified');
     assert.match(person.templates[0].text, /Shirley Padilla/, 'signed by the secretary, not "automatic"');
     const body = 'Magandang araw po. Pakipunta po bukas sa barangay hall, 9 AM. Salamat po.';
-    const res = await secretary.post(`/api/incidents/${incident.id}/notifications`).send({ channel: 'sms_manual', resident_id: resident.id, template: 'visit_office', body });
+    const res = await secretary.post(`/api/incidents/${incident.id}/notifications`).send({ channel: 'email_manual', resident_id: resident.id, template: 'visit_office', body });
     assert.equal(res.status, 201);
     const latest = (await secretary.get(`/api/incidents/${incident.id}`)).body.incident.complainant_updates.history[0];
     assert.equal(latest.event, 'visit_office');
@@ -183,7 +177,7 @@ describe('Ready-made messages, consent proof and hearing reminders', () => {
     assert.match(t.subject, /Status: Naitala/);
   });
 
-  test('Send now sends the edited email through Mailjet and records it as sent; a failed text says why', async () => {
+  test('Send email now sends the edited email through Mailjet and records it as sent; a failure says why', async () => {
     const { incident, resident } = await caseFor();
     calls = [];
     const body = 'Magandang araw po. Edited na update ng inyong blotter. Salamat po.';
@@ -193,12 +187,12 @@ describe('Ready-made messages, consent proof and hearing reminders', () => {
     const mail = JSON.parse(calls.find((c) => c.url.includes('/v3.1/send')).body).Messages[0];
     assert.equal(mail.TextPart, body);
     assert.equal(mail.Subject, 'Update po');
-    failSms = true;
-    const sms = await secretary.post(`/api/incidents/${incident.id}/notifications`).send({ channel: 'sms', resident_id: resident.id });
-    assert.equal(sms.status, 502);
-    assert.match(sms.body.error, /Not sent/);
+    failMail = true;
+    const bad = await secretary.post(`/api/incidents/${incident.id}/notifications`).send({ channel: 'email', resident_id: resident.id });
+    assert.equal(bad.status, 502);
+    assert.match(bad.body.error, /Not sent: .*Recipient email is not valid/);
     const history = (await secretary.get(`/api/incidents/${incident.id}`)).body.incident.complainant_updates.history;
-    assert.deepEqual(history.slice(0, 2).map((h) => [h.channel, h.status]), [['sms', 'failed'], ['email', 'sent']]);
+    assert.deepEqual(history.slice(0, 2).map((h) => [h.channel, h.status]), [['email', 'failed'], ['email', 'sent']]);
     assert.equal((await tanod.post(`/api/incidents/${incident.id}/notifications`).send({ channel: 'email', resident_id: resident.id })).status, 403);
   });
 
@@ -227,8 +221,9 @@ describe('Ready-made messages, consent proof and hearing reminders', () => {
     const later = addMinutes(nowPH(), 7 * 60);
     assert.ok(sendDueReminders(later) >= 1);
     await flushNotifications();
-    const sms = new URLSearchParams(calls.find((c) => c.url.includes('Messages.json')).body).get('Body');
-    assert.match(sms, /Paalala po: bukas na ang pagdinig/);
+    const mail = JSON.parse(calls.find((c) => c.url.includes('/v3.1/send')).body).Messages[0];
+    assert.match(mail.TextPart, /Paalala po: bukas na ang pagdinig/);
+    assert.match(mail.Subject, /Paalala sa pagdinig/);
     calls = [];
     sendDueReminders(later);
     await flushNotifications();
@@ -237,16 +232,12 @@ describe('Ready-made messages, consent proof and hearing reminders', () => {
 });
 
 describe('Message helpers', () => {
-  test('toE164 turns PH mobile numbers into +63 format', () => {
-    assert.equal(toE164('0917 123 4567'), '+639171234567');
-    assert.equal(toE164('+639171234567'), '+639171234567');
-    assert.equal(toE164('12345'), null);
-  });
   test('every case event has a message; unknown events have none', () => {
     const incident = { blotter_no: 'BLT-2026-0001-AAAA', title: 'Noise', cfa_no: 'CFA-2026-0001' };
     for (const e of ['status:filed', 'status:under_mediation', 'status:settled', 'status:cfa_issued', 'status:endorsed_police', 'status:dismissed', 'hearing', 'id_verified', 'id_rejected', 'hearing_reminder', 'bring_id', 'visit_office']) {
       const m = buildMessage(incident, e, { scheduled_at: '2026-12-22 14:00' }, 'Ana');
-      assert.ok(m.sms.includes('BLT-2026-0001-AAAA'), e);
+      assert.ok(m.subject.includes('BLT-2026-0001-AAAA'), e);
+      assert.equal(m.sms, undefined, e);
       assert.ok(m.text.startsWith('Magandang araw po, Ana.'), e);
     }
     assert.equal(buildMessage(incident, 'unknown'), null);

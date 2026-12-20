@@ -142,7 +142,7 @@
         <div class="box"><div class="box-top"><b>Users, audit trail</b><span class="pill live">Live</span></div><p>Captain-only pages for approvals and the activity log.</p></div>
         <div class="box"><div class="box-top"><b>Lupon and case documents</b><span class="pill live">Live</span></div><p>Entry page panel for hearings, settlement, 15-day deadlines, Pangkat referral; PDFs for summons, kasunduan, certificate to file action and certified copy; attachments.</p></div>
         <div class="box"><div class="box-top"><b>Residents and IDs</b><span class="pill live">Live</span></div><p>One record per person with every blotter entry they are in; ID check in two steps (record the ID, then verify); cases wait for mediation until the complainant's ID is verified.</p></div>
-        <div class="box"><div class="box-top"><b>Complainant updates</b><span class="pill live">Live</span></div><p>Ready-made text or email (status, hearing reminder, bring your ID), editable, opened on the secretary's phone; history of what was sent.</p></div>
+        <div class="box"><div class="box-top"><b>Complainant updates</b><span class="pill live">Live</span></div><p>Ready-made email update (status, date, next step; hearing reminder; bring your ID), editable, sent by the system; history of what was sent.</p></div>
         <div class="box"><div class="box-top"><b>My account, person records</b><span class="pill live">Live</span></div><p>Change password, see and end other sessions; search past cases by person name (office only).</p></div>
         <div class="box"><div class="box-top"><b>core.js</b><span class="pill live">Live</span></div><p>Shared <code>api()</code> fetch wrapper, HTML escaping, toasts, dialogs, form errors.</p></div>
       </div>
@@ -157,7 +157,7 @@
         <div class="box"><div class="box-top"><b>Routes (/api)</b><span class="pill live">Live</span></div><p>auth, users, residents (ID photo, verification), incidents (with hearings, documents, attachments, notifications, people), patrols, reports, puroks, meta, psgc, geo, audit, backups, health.</p></div>
         <div class="box"><div class="box-top"><b>Controllers</b><span class="pill live">Live</span></div><p>Parse the request, call a service, send JSON with the right status code.</p></div>
         <div class="box"><div class="box-top"><b>Rule services</b><span class="pill live">Live</span></div><p><code>incidentRules</code>, <code>patrolRules</code>, <code>reportRules</code>: pure functions, fully unit-tested.</p></div>
-        <div class="box"><div class="box-top"><b>Data services</b><span class="pill live">Live</span></div><p>incident, resident (ID check, case hold), notification (email, SMS, hearing reminders), patrol, user, report, audit (EventEmitter), session, login guard, attachment, case documents (PDF), backup, report export.</p></div>
+        <div class="box"><div class="box-top"><b>Data services</b><span class="pill live">Live</span></div><p>incident, resident (ID check, case hold), notification (email updates, hearing reminders), patrol, user, report, audit (EventEmitter), session, login guard, attachment, case documents (PDF), backup, report export.</p></div>
         <div class="box"><div class="box-top"><b>External API services</b><span class="pill live">Live</span></div><p><code>psgcService</code>, <code>geocodeService</code>: timeout, cache, throttle, friendly errors.</p></div>
         <div class="box"><div class="box-top"><b>db/index.js</b><span class="pill live">Live</span></div><p>Built-in <code>node:sqlite</code> with a small wrapper: named parameters, transactions.</p></div>
         <div class="box"><div class="box-top"><b>Utils</b><span class="pill live">Live</span></div><p>validate, dates, password (scrypt), token (HMAC), codes (crypto), csv, cache, http.</p></div>
@@ -193,7 +193,6 @@
         <div class="box"><div class="box-top"><b>Leaflet + OSM tiles</b><span class="pill live">Live</span></div><p>Maps on the form, entry page and incident map.</p></div>
         <div class="box"><div class="box-top"><b>Payments</b><span class="pill planned">Not needed</span></div><p>CS-15 does not collect money, so no payment provider is connected (guide section 7).</p></div>
         <div class="box"><div class="box-top"><b>Mailjet (email)</b><span class="pill live">Live</span></div><p>Automatic case updates and hearing reminders by email to complainants who agreed, over HTTPS (Render's free plan blocks SMTP).</p></div>
-        <div class="box"><div class="box-top"><b>Twilio (SMS)</b><span class="pill planned">Off until keys are set</span></div><p>Same updates by text. Built and tested; without keys the secretary's Text update button is used instead.</p></div>
       </div>
     </section>
 
@@ -272,7 +271,7 @@
       <div class="card">
         <h3>Missing features</h3>
         <ul>
-          <li>SMS or email alerts to the captain when a serious case is filed.</li>
+          <li>Email alerts to the captain when a serious case is filed.</li>
           <li>Full offline mode for patrols with no signal (only new blotter entries are kept as drafts on the device).</li>
         </ul>
       </div>

@@ -84,19 +84,6 @@ export const config = {
       enabled: Boolean(apiKey && secretKey && fromEmail),
     };
   },
-  /** Twilio (automatic case-update text messages). Leave the keys blank to turn SMS off. */
-  get twilio() {
-    const accountSid = process.env.TWILIO_ACCOUNT_SID?.trim() || '';
-    const authToken = process.env.TWILIO_AUTH_TOKEN?.trim() || '';
-    const fromNumber = process.env.TWILIO_FROM_NUMBER?.trim() || '';
-    return {
-      accountSid,
-      authToken,
-      fromNumber,
-      apiBase: process.env.TWILIO_API_URL?.trim() || 'https://api.twilio.com',
-      enabled: Boolean(accountSid && authToken && fromNumber),
-    };
-  },
   get corsOrigins() {
     return (process.env.CORS_ORIGINS || '')
       .split(',')

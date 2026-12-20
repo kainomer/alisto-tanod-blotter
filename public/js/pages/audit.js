@@ -48,7 +48,7 @@ const ACTIONS = {
   'resident:create': 'Registered a person', 'resident:update': 'Edited a resident record', 'resident:id_upload': 'Uploaded an ID photo',
   'resident:id_view': 'Viewed an ID photo', 'resident:id_verified': 'Verified an ID', 'resident:id_rejected': 'Rejected an ID',
   'resident:consent_given': 'Recorded consent to updates', 'resident:consent_withdrawn': 'Recorded withdrawn consent',
-  'notify:sms_manual': 'Sent a text update', 'notify:email_manual': 'Sent an email update',
+  'notify:email': 'Sent an email update', 'notify:email_manual': 'Opened an email update in own app', 'notify:sms_manual': 'Sent a text update',
 };
 function actionLabel(action) {
   if (ACTIONS[action]) return ACTIONS[action];

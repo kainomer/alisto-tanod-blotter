@@ -1,8 +1,8 @@
-// Case updates for complainants: an email (Mailjet) and a text message (Twilio) each time
-// their case moves (mediation, hearing, settlement, certificate, ID check).
+// Case updates for complainants by email (Mailjet) each time their case moves (mediation,
+// hearing, settlement, certificate, ID check).
 //
-//   - Both services are optional. Without their keys nothing is sent and the update is
-//     logged as "skipped", so the secretary can still text or email it from their phone.
+//   - Mailjet is optional. Without its keys nothing is sent and the update is logged as
+//     "skipped", so the secretary can still email it from their own email app.
 //   - Sending never blocks or fails the request that caused it: it runs after the
 //     response, and its result (sent / failed) is saved in the notifications table.
 //   - Only the case status is sent, never the narrative or the other party's details
@@ -17,15 +17,7 @@ const pending = new Set();
 const TIMEOUT_MS = 8000;
 
 /** Which automatic channels are switched on (the keys are set on the server). */
-export const deliveryStatus = () => ({ email: config.mailjet.enabled, sms: config.twilio.enabled });
-
-/** 09171234567 or +639171234567 -> +639171234567 (the format Twilio needs). */
-export function toE164(number) {
-  const clean = String(number ?? '').replace(/[\s-]/g, '');
-  if (/^\+639\d{9}$/.test(clean)) return clean;
-  if (/^09\d{9}$/.test(clean)) return `+63${clean.slice(1)}`;
-  return null;
-}
+export const deliveryStatus = () => ({ email: config.mailjet.enabled });
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** '2026-12-22 14:00' -> 'Dec 22, 2026, 2:00 PM' */
@@ -51,7 +43,7 @@ const dateOnly = (value) => (value ? readableDateTime(value).split(', ').slice(0
 
 /**
  * A blotter update in plain Filipino: what changed, the current status, the date of the last
- * change and the next step. Returns { subject, text, sms }, or null for an unknown event.
+ * change and the next step. Returns { subject, text }, or null for an unknown event.
  *   from       the secretary's name when they send it; without it the message says it is automatic
  *   idPending  the complainant's ID is not yet verified (adds a reminder to bring one)
  */
@@ -69,13 +61,11 @@ export function buildMessage(incident, event, extra = {}, name = '', from = '', 
     visit_office: 'Pakipunta po sa barangay hall tungkol sa inyong reklamo, Lunes hanggang Biyernes, 8:00 AM hanggang 5:00 PM. Dalhin po ang inyong blotter number.',
   };
   let headline;
-  let smsHead;
   let next = '';
   if (event.startsWith('status:')) {
     const info = STATUS_INFO[event.slice(7)];
     if (!info) return null;
     headline = `Narito po ang pinakabagong update sa inyong blotter sa Barangay ${BARANGAY.name}.`;
-    smsHead = `UPDATE - ${info.label}.`;
     next = info.next;
   } else if (headlines[event]) {
     headline = headlines[event];
@@ -101,8 +91,6 @@ export function buildMessage(incident, event, extra = {}, name = '', from = '', 
   return {
     subject: `${subjectStart} ${no} - Status: ${status.label}`,
     text: [greeting, headline, details, idNote, signature].filter(Boolean).join('\n\n'),
-    sms: [`Brgy. ${BARANGAY.name} blotter ${no}: ${smsHead ?? headline}`, smsHead ? '' : `Status: ${status.label}.`, next ? `Susunod: ${next}` : '', idNote ? 'Dalhin po ang valid ID.' : '', from ? `-${from}` : '']
-      .filter(Boolean).join(' '),
   };
 }
 
@@ -118,7 +106,7 @@ function findIncident(id) {
   return incident;
 }
 
-/** Complainants of an entry with where to reach them (email on the resident record, mobile from either). */
+/** Complainants of an entry with where to reach them (the email on their resident record). */
 export function complainantContacts(incidentId, onlyResidentId = null) {
   return getDb()
     .prepare(
@@ -159,20 +147,6 @@ export async function sendEmail({ to, name, subject, text }) {
   }
 }
 
-/** Twilio Messages API (form-encoded) */
-export async function sendSms({ to, body }) {
-  const tw = config.twilio;
-  const auth = Buffer.from(`${tw.accountSid}:${tw.authToken}`).toString('base64');
-  const res = await fetch(`${tw.apiBase}/2010-04-01/Accounts/${encodeURIComponent(tw.accountSid)}/Messages.json`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json', Authorization: `Basic ${auth}` },
-    body: new URLSearchParams({ To: to, From: tw.fromNumber, Body: body }),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`Twilio did not send it: ${data?.message ?? `HTTP ${res.status}`}`);
-}
-
 // ---------- Logging and sending ----------
 function insertRow(row) {
   return getDb()
@@ -203,30 +177,28 @@ function queue(id, send) {
 }
 
 /**
- * The secretary presses "Send now": the system sends the (possibly edited) message itself
- * through Mailjet or Twilio and waits for the answer, so the screen can say sent or failed.
+ * The secretary presses "Send email now": the system sends the (possibly edited) message
+ * through Mailjet and waits for the answer, so the screen can say sent or failed.
  */
 export async function sendNow(incidentId, { channel, resident_id: residentId, template, subject, body }, user) {
   const incident = findIncident(incidentId);
   if (incident.voided_at) throw new AppError('This blotter entry was voided', 409);
   const on = deliveryStatus();
-  if (channel === 'email' && !on.email) throw new AppError('Automatic email is off: the Mailjet keys are not set on the server', 409);
-  if (channel === 'sms' && !on.sms) throw new AppError('Automatic text is off: the Twilio keys are not set on the server', 409);
+  if (!on.email) throw new AppError('Automatic email is off: the Mailjet keys are not set on the server', 409);
   const person = complainantContacts(incidentId, residentId)[0];
   if (!person) throw new ValidationError('That person is not a complainant on this entry', [{ field: 'resident_id', message: 'Not a complainant here' }]);
-  const recipient = channel === 'sms' ? toE164(person.contact_no) : person.email;
-  if (!recipient) throw new ValidationError(channel === 'sms' ? 'No mobile number on record for this complainant' : 'No email on record for this complainant');
+  const recipient = person.email;
+  if (!recipient) throw new ValidationError('No email on record for this complainant');
   const ready = templatesFor(incident, person, currentUpdate(incidentId), user.full_name);
   const chosen = ready.find((t) => t.key === template) ?? ready[0];
-  const message = { subject: subject || chosen.subject, text: body || (channel === 'sms' ? chosen.sms : chosen.text) };
+  const message = { subject: subject || chosen.subject, text: body || chosen.text };
   const id = insertRow({
     incident_id: incidentId, resident_id: residentId, channel, event: chosen.key, recipient,
-    subject: channel === 'email' ? message.subject : null, body: message.text, status: 'queued', created_by: user.id, created_at: nowPH(),
+    subject: message.subject, body: message.text, status: 'queued', created_by: user.id, created_at: nowPH(),
   });
   audit({ userId: user.id, action: `notify:${channel}`, entity: 'incident', entityId: incidentId, details: { resident_id: residentId } });
   try {
-    if (channel === 'email') await sendEmail({ to: recipient, name: person.full_name, subject: message.subject, text: message.text });
-    else await sendSms({ to: recipient, body: message.text });
+    await sendEmail({ to: recipient, name: person.full_name, subject: message.subject, text: message.text });
     finish(id, 'sent');
     return { id, status: 'sent', recipient };
   } catch (err) {
@@ -295,11 +267,6 @@ export function notifyComplainants(incidentId, event, extra = {}, user = null, {
         const id = insertRow({ ...base, channel: 'email', recipient: person.email, subject: msg.subject, body: msg.text, status: on.email ? 'queued' : 'skipped', error: on.email ? null : 'Automatic email is off (Mailjet keys are not set)' });
         if (on.email) queue(id, () => sendEmail({ to: person.email, name: person.full_name, subject: msg.subject, text: msg.text }));
       }
-      const mobile = toE164(person.contact_no);
-      if (mobile) {
-        const id = insertRow({ ...base, channel: 'sms', recipient: mobile, body: msg.sms, status: on.sms ? 'queued' : 'skipped', error: on.sms ? null : 'Automatic SMS is off (Twilio keys are not set)' });
-        if (on.sms) queue(id, () => sendSms({ to: mobile, body: msg.sms }));
-      }
     }
   } catch (err) {
     console.error(`[notify] could not prepare the update: ${err.message}`);
@@ -348,8 +315,8 @@ export function updatesForIncident(incidentId, user = null) {
     const templates = templatesFor(incident, p, current, from);
     const first = templates[0];
     return {
-      ...p, notify_ok: Boolean(p.notify_ok), mobile: toE164(p.contact_no), templates,
-      subject: first?.subject ?? null, text: first?.text ?? null, sms: first?.sms ?? null,
+      ...p, notify_ok: Boolean(p.notify_ok), templates,
+      subject: first?.subject ?? null, text: first?.text ?? null,
     };
   });
   const history = getDb()
@@ -361,22 +328,22 @@ export function updatesForIncident(incidentId, user = null) {
   return { auto: deliveryStatus(), event, recipients, history };
 }
 
-/** The secretary opened a text or email on their own phone: keep a record of it. */
+/** The secretary opened the email in their own email app: keep a record of it. */
 export function logManual(incidentId, { channel, resident_id: residentId, template, subject, body }, user) {
   const incident = findIncident(incidentId);
   if (incident.voided_at) throw new AppError('This blotter entry was voided', 409);
   const person = complainantContacts(incidentId, residentId)[0];
   if (!person) throw new ValidationError('That person is not a complainant on this entry', [{ field: 'resident_id', message: 'Not a complainant here' }]);
-  const recipient = channel === 'sms_manual' ? toE164(person.contact_no) : person.email;
-  if (!recipient) throw new ValidationError(channel === 'sms_manual' ? 'No mobile number on record for this complainant' : 'No email on record for this complainant');
+  const recipient = person.email;
+  if (!recipient) throw new ValidationError('No email on record for this complainant');
   // The message as the secretary sent it (they may have edited the ready-made one).
   const current = currentUpdate(incidentId);
   const ready = templatesFor(incident, person, current, user.full_name);
   const chosen = ready.find((t) => t.key === template) ?? ready[0];
   const id = insertRow({
     incident_id: incidentId, resident_id: residentId, channel, event: chosen.key, recipient,
-    subject: channel === 'email_manual' ? subject || chosen.subject : null,
-    body: body || (channel === 'sms_manual' ? chosen.sms : chosen.text),
+    subject: subject || chosen.subject,
+    body: body || chosen.text,
     status: 'opened', created_by: user.id, created_at: nowPH(),
   });
   audit({ userId: user.id, action: `notify:${channel}`, entity: 'incident', entityId: incidentId, details: { resident_id: residentId } });

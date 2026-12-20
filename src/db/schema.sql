@@ -221,13 +221,13 @@ CREATE TABLE IF NOT EXISTS attachments (
   uploaded_at  TEXT NOT NULL
 );
 
--- Case updates sent to complainants: automatic emails (Mailjet) and texts (Twilio), and the texts or emails the
--- secretary opens on their own phone. Only the case status is sent, never the narrative.
+-- Case updates sent to complainants by email: sent by the system (Mailjet), or opened in the
+-- secretary's own email app. Only the case status is sent, never the narrative.
 CREATE TABLE IF NOT EXISTS notifications (
   id           INTEGER PRIMARY KEY,
   incident_id  INTEGER NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
   resident_id  INTEGER REFERENCES residents(id),
-  channel      TEXT NOT NULL CHECK (channel IN ('email', 'sms', 'email_manual', 'sms_manual')),
+  channel      TEXT NOT NULL CHECK (channel IN ('email', 'email_manual')),
   event        TEXT NOT NULL,
   recipient    TEXT,
   subject      TEXT,

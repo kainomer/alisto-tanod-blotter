@@ -70,11 +70,11 @@ A Node.js web system that replaces the paper blotter book and patrol logbook of 
 - **Void instead of delete:** only the captain can void an entry, with a written reason. It stays on record but leaves lists, the map and reports; the office can still find it with the "Voided entries" filter.
 - **Attachments:** photos (JPG, PNG, WEBP) and PDFs up to 5 MB, 10 per entry. The real file type is checked from the file itself. Only the captain can remove one, and that is audited.
 - **Residents and IDs** (instructor's requirement): one record per person, linked to every blotter entry they appear in, so each complainant's records can be tracked. The office checks a **valid ID** in two steps (record the ID type and number, then verify it; a photo is optional). Filing is never blocked, but **mediation, hearings, settlement, the CFA and certified copies wait** until every complainant's ID is verified. Tanods only see the last 4 characters of an ID number; ID photos are office-only and every view is audited.
-- **Complainant updates:** on each case update the complainant gets a short message with the **status only** (never the narrative):
-  - **Automatic email** (Mailjet) and **text** (Twilio), only to people who agreed. Consent is recorded with the date and who recorded it (RA 10173).
+- **Complainant updates by email:** each update says the **status, the date of the last change and the next step** (never the narrative):
+  - **Automatic email** (Mailjet) on each case update, only to people who agreed. Consent is recorded with the date and who recorded it (RA 10173).
   - **Hearing reminder** the day before each hearing.
-  - **Text update / Email update** buttons: the secretary picks a **ready-made message** (current status, hearing reminder, "please bring a valid ID", "please come to the barangay hall"), edits it if needed, and it opens in their phone's Messages or email app. Works with no keys at all.
-  - Every message is listed on the entry as sent, failed, not sent or opened on phone.
+  - **Email update** button: the secretary picks a **ready-made message** (blotter update, hearing reminder, "please bring a valid ID", "please come to the barangay hall"), edits it if needed, and presses **Send email now**. Without Mailjet keys it opens their own email app instead.
+  - Every email is listed on the entry as sent, failed, not sent or opened in email app.
 - **Person records** (secretary, captain): search a name across every entry, even people without a resident record, flagging repeat respondents.
 - **Privacy (RA 10173):** a tanod sees ages, addresses, contact numbers and attachments only on entries they recorded. Privacy notice at `/privacy`, linked from the login page and the blotter form.
 - **Accounts:** server-side sessions, so logging out (or a password change, or a disabled account) ends the session at once; **My account** page to change your own password and log out other devices; lockout after 5 wrong passwords **per username** (stored in the database), so one person's mistakes on the hall Wi-Fi do not lock out everyone.
@@ -86,7 +86,7 @@ A Node.js web system that replaces the paper blotter book and patrol logbook of 
 - *Why is filing not blocked when the complainant has no ID?* The blotter records what happened; the barangay cannot refuse to record a complaint. Only the next steps wait for the ID.
 - *Why are ID numbers hidden from tanods?* Least privilege: tanods file entries, the office checks identity.
 - *Why only the complainant gets updates?* The respondent is told through the summons, which the tanod serves in person (Katarungang Pambarangay). Texting the other party's details would be a privacy risk.
-- *Why "opened on phone" and not "sent"?* With the Text update button the message leaves from the secretary's own phone, so the system only knows it was opened, not that Send was pressed.
+- *Why email and not text?* Email is free through Mailjet and works on Render's free plan. Text messages need a paid provider (Twilio's trial refused Philippine numbers at sign-up), so we dropped them.
 
 Other features: incident map (Leaflet + OpenStreetMap) with pins colored by status, landmark search through Nominatim, a PSGC barangay picker that fills in addresses, self-registration with captain approval, an audit trail, and light and dark mode that follows the phone or PC setting.
 
@@ -216,7 +216,7 @@ Authentication is an httpOnly, SameSite=Lax cookie (`tanod_session`) set by `POS
 | POST | `/api/incidents/:id/attachments` | Attach a photo or PDF (raw file body, `X-File-Name` header, `?caption=`) | the file | `201 { "attachment": { "id": 3, "mime": "image/jpeg" } }` | Office, or the tanod who recorded it |
 | GET | `/api/incidents/:id/attachments/:aid` | Open an attachment | none | `200 image/* or application/pdf` | Office, or the tanod who recorded it |
 | DELETE | `/api/incidents/:id/attachments/:aid` | Remove an attachment (audited) | none | `204` | Captain |
-| POST | `/api/incidents/:id/notifications` | Record a text or email the secretary sent from their phone | `{ channel: "sms_manual"\|"email_manual", resident_id, template?, subject?, body? }` | `201 { "id": 12 }` | Secretary, captain |
+| POST | `/api/incidents/:id/notifications` | Send an email update now (`email`, through Mailjet) or record one opened in the secretary's email app (`email_manual`) | `{ channel: "email"\|"email_manual", resident_id, template?, subject?, body? }` | `201 { "id": 12, "status": "sent" }` (`502` if Mailjet refused it) | Secretary, captain |
 | GET | `/api/incidents/people?q=name` | Person lookup across entries | none | `200 { "data": [{ "name": "...", "total": 3, "cases": [...] }] }` | Secretary, captain |
 
 ### Patrols
@@ -293,7 +293,6 @@ curl -b cookies.txt "http://localhost:3000/api/incidents?purok_id=3&from=2026-11
 | Nominatim (OpenStreetMap) | https://nominatim.org/release-docs/latest/api/Search/ | Landmark search and pin-to-address for incident locations, limited to San Fabian | No (needs a User-Agent with contact email) |
 | OpenStreetMap tiles + Leaflet | https://www.openstreetmap.org/copyright · https://leafletjs.com | Maps on the form, entry page and incident map | No |
 | Mailjet Send API v3.1 | https://dev.mailjet.com/email/guides/send-api-v31/ | Automatic case updates and hearing reminders by email | Yes (Render env only) |
-| Twilio Messages API | https://www.twilio.com/docs/messaging/api/message-resource | The same updates by text | Yes (Render env only; off until set) |
 
 How we follow the rules in section 6 of the guide:
 
@@ -301,7 +300,7 @@ How we follow the rules in section 6 of the guide:
 - `src/utils/http.js` → `fetchJson()` uses `AbortSignal.timeout(5000)`, checks `response.ok` and HTTP 429, and turns every failure into a friendly `502` message. The server never crashes when an API is down (tested).
 - **Caching:** PSGC answers are cached for 24 hours, Nominatim for 7 days (`src/utils/cache.js`).
 - **Nominatim policy:** at most one request per second (`waitForTurn()` in `geocodeService.js`), an identifying `User-Agent`, and results limited to a box around San Fabian.
-- **Mailjet and Twilio** are called over HTTPS with an 8-second timeout, after the response is sent, so a slow or failed message never blocks or undoes a case update. Without keys they are off and nothing breaks. In tests both are replaced by a local fake server (`test/api.notifications.test.js`).
+- **Mailjet** is called over HTTPS with an 8-second timeout. Automatic emails go out after the response is sent, so a slow or failed email never blocks or undoes a case update. Without keys it is off and nothing breaks. In tests it is replaced by a local fake server (`test/api.notifications.test.js`).
 - **PSGC fallback:** if the PSGC API is down, `data/psgc-fallback.json` (saved Pangasinan and San Fabian lists) keeps the picker working.
 
 **Payments:** none. CS-15 does not collect money, so no payment provider is connected (rubric criterion 5 is then scored on the external API only).
@@ -334,7 +333,7 @@ The database is created automatically at `data/tanod.db` on first start and fill
 
 ## 10. Environment variables
 
-Matches `.env.example`. `SESSION_SECRET` and the Mailjet and Twilio keys are secret: set them in the Render dashboard, never in GitHub.
+Matches `.env.example`. `SESSION_SECRET` and the Mailjet keys are secret: set them in the Render dashboard, never in GitHub.
 
 | Variable | Example | Required | Purpose |
 |---|---|---|---|
@@ -355,7 +354,6 @@ Matches `.env.example`. `SESSION_SECRET` and the Mailjet and Twilio keys are sec
 | `UPLOADS_DIR` | blank | No | Where attachments and ID photos are stored (default: `uploads/` next to the database) |
 | `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` | from Mailjet, API key management | No (email updates are off without them) | Automatic email updates |
 | `MAIL_FROM_EMAIL`, `MAIL_FROM_NAME` | a sender validated in Mailjet, `Barangay Bolasi` | With Mailjet | Who the email comes from |
-| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` | from the Twilio console, `+1…` | No (text updates are off without them) | Automatic text updates. A trial account only texts numbers verified in Twilio |
 
 ## 11. Database setup and sample data
 
@@ -422,7 +420,7 @@ npm test > docs/test-results.txt
 npm run test:slop              # engineered vs. AI slop comparison
 ```
 
-**205 tests, all passing** (see [`docs/test-results.txt`](docs/test-results.txt)). Add a screenshot of `npm test` from your own PC as `docs/screenshots/10-npm-test.png`.
+**204 tests, all passing** (see [`docs/test-results.txt`](docs/test-results.txt)). Add a screenshot of `npm test` from your own PC as `docs/screenshots/10-npm-test.png`.
 
 | Test file | What it covers |
 |---|---|
@@ -436,7 +434,7 @@ npm run test:slop              # engineered vs. AI slop comparison
 | `test/api.auth.test.js` | Login (200/400/401/403), register (201/400/409, role cannot be self-assigned), logout ends the session on the server, change password, lockout after 5 wrong passwords, disabled accounts, forged cookie |
 | `test/api.incidents.test.js` | Search and filters, 404/400 ids, create 201, validation 400, 415, edit 200/403, status workflow, void instead of delete (405 on DELETE, captain only, reason required), Lupon hearings, settlement and repudiation, certified copy PDF, attachments (real image vs. fake file), privacy masking for tanods, person lookup |
 | `test/api.residents.test.js` | Resident records, duplicate check (409), masked ID numbers for tanods, ID photo (real image vs. fake file), verify/reject rules, case on hold until the ID is verified, picker on the blotter form |
-| `test/api.notifications.test.js` | Email and SMS through a **fake local Mailjet/Twilio server**: only to people who agreed, never the narrative, failures logged without undoing the update, ready-made messages, consent date, hearing reminder sent once |
+| `test/api.notifications.test.js` | Email through a **fake local Mailjet server**: only to people who agreed, never the narrative, failures logged without undoing the update, ready-made blotter update, Send email now, consent date, hearing reminder sent once |
 | `test/api.patrols.test.js` | Scheduling 201/400/403/409, full lifecycle, entry time rule, delete permissions |
 | `test/api.users-reports.test.js` | Captain-only users API, 1 captain and 20+ secretaries and tanods, reports JSON/CSV/PDF, mocked geo search 200 and 502, helmet headers |
 | `test/api.fetch.test.js` | Starts the app on a free port and calls it with the built-in `fetch` (200, 400, 404) |
