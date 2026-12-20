@@ -219,11 +219,12 @@ function composeDialog(incident, person) {
         ? 'The system sends it right away from Barangay Bolasi\'s email.'
         : 'Automatic email is off, so this opens your email app with the message ready.'}</p>
       <p class="mt-1 text-xs muted">Only the case status goes in the message, never the narrative or the other party's details.</p>
+      <p class="mt-3 hidden rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200" role="alert" data-send-error></p>
       <div class="mt-6 flex flex-wrap items-center justify-end gap-2">
         <button value="cancel" formnovalidate class="btn btn-ghost">Cancel</button>
         <button type="button" class="btn btn-ghost" data-copy>Copy</button>
         ${direct
-          ? '<button value="open" class="btn btn-secondary">Use my email app instead</button><button value="send" class="btn btn-primary">Send email now</button>'
+          ? '<button type="button" class="btn btn-primary" data-send>Send email now</button>'
           : '<button value="open" class="btn btn-primary">Open in email app</button>'}
       </div>
     </form>`;
@@ -244,28 +245,46 @@ function composeDialog(incident, person) {
       toast('Select the message and copy it.', 'error');
     }
   });
+  // Send email now: stays open while sending, then shows a clear "Email sent" pop-up.
+  // If Mailjet refuses it, the reason shows inside this dialog so nothing typed is lost.
+  dialog.querySelector('[data-send]')?.addEventListener('click', async (event) => {
+    const errorBox = dialog.querySelector('[data-send-error]');
+    errorBox.classList.add('hidden');
+    const body = form.elements.body.value.trim();
+    const subject = form.elements.subject.value.trim();
+    if (body.length < 10) {
+      errorBox.textContent = 'Write the message first.';
+      errorBox.classList.remove('hidden');
+      return;
+    }
+    try {
+      await withBusy(event.currentTarget, 'Sending…', () =>
+        api(`/api/incidents/${incident.id}/notifications`, {
+          method: 'POST',
+          body: { channel: 'email', resident_id: person.resident_id, template: form.elements.template.value, subject, body },
+        }),
+      );
+    } catch (err) {
+      errorBox.textContent = err.message;
+      errorBox.classList.remove('hidden');
+      return;
+    }
+    dialog.close();
+    load();
+    sentDialog(person, subject);
+  });
   dialog.addEventListener('close', async () => {
     const choice = dialog.returnValue;
     const body = form.elements.body.value.trim();
     const subject = form.elements.subject.value.trim();
     const template = form.elements.template.value;
     dialog.remove();
-    if (choice !== 'open' && choice !== 'send') return;
+    if (choice !== 'open') return;
     if (body.length < 10) {
       toast('Write the message first.', 'error');
       return;
     }
     const payload = { resident_id: person.resident_id, template, subject, body };
-    if (choice === 'send') {
-      try {
-        await api(`/api/incidents/${incident.id}/notifications`, { method: 'POST', body: { channel: 'email', ...payload } });
-        toast(`Email sent to ${person.full_name}.`);
-      } catch (err) {
-        toast(err.message, 'error');
-      }
-      load();
-      return;
-    }
     try {
       // Keep a record of what was sent from here, then hand the message to the email app.
       await api(`/api/incidents/${incident.id}/notifications`, { method: 'POST', body: { channel: 'email_manual', ...payload } });
@@ -278,6 +297,27 @@ function composeDialog(incident, person) {
   fill();
   dialog.showModal();
   form.elements.template.focus();
+}
+
+/** The pop-up after a successful send: who got it and what it was about. */
+function sentDialog(person, subject) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'modal';
+  dialog.innerHTML = `
+    <form method="dialog" class="p-6 text-center">
+      <div class="mx-auto flex size-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" aria-hidden="true">
+        <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
+      </div>
+      <h2 class="mt-3 text-lg font-semibold">Email sent</h2>
+      <p class="mt-1 text-sm">The blotter update was sent to <strong>${esc(person.full_name)}</strong>.</p>
+      <p class="mt-1 text-sm muted break-all">${esc(person.email)}</p>
+      ${subject ? `<p class="mt-3 rounded-lg bg-slate-50 p-2 text-xs muted dark:bg-night-2">${esc(subject)}</p>` : ''}
+      <p class="mt-3 text-xs muted">If they don't see it, ask them to check their Spam or Junk folder.</p>
+      <div class="mt-5 flex justify-center"><button value="ok" class="btn btn-primary">OK</button></div>
+    </form>`;
+  document.body.append(dialog);
+  dialog.addEventListener('close', () => dialog.remove());
+  dialog.showModal();
 }
 
 function bindUpdates(incident) {
