@@ -387,7 +387,8 @@ export function confirmDialog({ title, message, confirmLabel = 'Confirm', danger
 // ---------- Form helpers ----------
 /**
  * A dialog with a few fields. Resolves to the values ({ name: value }) or null when cancelled.
- * fields: [{ name, label, type: 'text' | 'textarea' | 'datetime-local' | 'select', required, min, value, options, hint }]
+ * fields: [{ name, label, type: 'text' | 'email' | 'textarea' | 'datetime-local' | 'select' | 'checkbox', required, min, value, options, hint }]
+ * A checkbox gives true or false.
  */
 export function formDialog({ title, message = '', fields, confirmLabel = 'Save', danger = false }) {
   return new Promise((resolve) => {
@@ -395,6 +396,9 @@ export function formDialog({ title, message = '', fields, confirmLabel = 'Save',
     dialog.className = 'modal';
     const fieldHtml = (f, i) => {
       const idAttr = `fd-${f.name}-${i}`;
+      if (f.type === 'checkbox') {
+        return `<label class="flex items-start gap-2 text-sm" for="${idAttr}"><input id="${idAttr}" name="${esc(f.name)}" type="checkbox" class="mt-0.5 size-4" ${f.value ? 'checked' : ''}><span>${esc(f.label)}</span></label>`;
+      }
       const common = `id="${idAttr}" name="${esc(f.name)}" class="input${f.type === 'textarea' ? ' min-h-24' : ''}" ${f.required ? 'required' : ''} ${f.min ? `minlength="${f.min}"` : ''}`;
       const control =
         f.type === 'textarea'
@@ -420,19 +424,23 @@ export function formDialog({ title, message = '', fields, confirmLabel = 'Save',
     form.addEventListener('submit', (e) => {
       if (e.submitter?.value !== 'ok') return;
       const bad = fields.find((f) => {
+        if (f.type === 'checkbox') return false;
         const v = form.elements[f.name].value.trim();
-        return (f.required && !v) || (f.min && v.length < f.min);
+        return (f.required && !v) || (f.min && v.length < f.min) || (f.type === 'email' && v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v));
       });
       if (bad) {
         e.preventDefault();
         const err = form.querySelector('[data-form-error]');
         err.hidden = false;
-        err.textContent = bad.min ? `${bad.label}: write at least ${bad.min} characters.` : `${bad.label} is required.`;
+        const v = form.elements[bad.name].value.trim();
+        err.textContent = bad.type === 'email' && v ? `${bad.label}: write a valid email, like juan@gmail.com.` : bad.min ? `${bad.label}: write at least ${bad.min} characters.` : `${bad.label} is required.`;
         form.elements[bad.name].focus();
       }
     });
     dialog.addEventListener('close', () => {
-      const values = dialog.returnValue === 'ok' ? Object.fromEntries(fields.map((f) => [f.name, form.elements[f.name].value.trim()])) : null;
+      const values = dialog.returnValue === 'ok'
+        ? Object.fromEntries(fields.map((f) => [f.name, f.type === 'checkbox' ? form.elements[f.name].checked : form.elements[f.name].value.trim()]))
+        : null;
       resolve(values);
       dialog.remove();
     });

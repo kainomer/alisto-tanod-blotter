@@ -155,58 +155,90 @@ const NOTICE_STATUS = {
   opened: ['badge-filed', 'Opened in email app'],
 };
 
+const UPDATE_ROLE = {
+  complainant: { label: 'Complainant', hint: 'filed the complaint', cls: 'text-sky-700 dark:text-sky-300', ring: 'border-sky-200 dark:border-sky-900' },
+  respondent: { label: 'Respondent', hint: 'the complaint is against them', cls: 'text-red-700 dark:text-red-300', ring: 'border-red-200 dark:border-red-900' },
+};
+
+const check = (ok, text) => `<li class="flex items-center gap-1.5 ${ok ? '' : 'muted'}">
+  <span class="flex size-4 items-center justify-center rounded-full text-[10px] font-bold ${ok ? 'bg-emerald-600 text-white' : 'border border-slate-300 dark:border-night-3'}" aria-hidden="true">${ok ? '✓' : ''}</span>
+  <span>${text}<span class="sr-only">: ${ok ? 'yes' : 'not yet'}</span></span></li>`;
+
+function personCard(r) {
+  const role = UPDATE_ROLE[r.party_role] ?? UPDATE_ROLE.complainant;
+  const ready = Boolean(r.email && r.templates?.length);
+  const action = ready
+    ? `<button type="button" class="btn btn-primary btn-sm w-full" data-compose data-party="${r.party_id}">Email update</button>`
+    : `<button type="button" class="btn btn-secondary btn-sm w-full" data-add-email="${r.party_id}">Add email</button>`;
+  return `<li class="rounded-xl border ${role.ring} p-3">
+    <div class="flex items-start justify-between gap-2">
+      <div class="min-w-0">
+        <p class="text-[11px] font-bold uppercase tracking-wide ${role.cls}">${role.label} <span class="font-normal normal-case muted">· ${role.hint}</span></p>
+        <p class="mt-0.5 truncate font-semibold">${esc(r.full_name)}</p>
+        <p class="truncate text-xs ${r.email ? 'muted' : 'italic muted'}">${r.email ? esc(r.email) : 'No email yet'}</p>
+      </div>
+      ${r.email ? `<button type="button" class="shrink-0 text-xs font-semibold underline" data-add-email="${r.party_id}">Change</button>` : ''}
+    </div>
+    <ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">${check(Boolean(r.email), 'Email on record')}${check(r.notify_ok, 'Agreed to updates')}</ul>
+    <div class="mt-3">${action}</div>
+  </li>`;
+}
+
 function updatesHtml(incident) {
   const u = incident.complainant_updates;
   if (!u || incident.voided_at) return '';
-  const person = (r) => {
-    let action;
-    if (r.email && r.templates?.length) {
-      action = `<button type="button" class="btn btn-primary btn-sm mt-2" data-compose data-party="${r.party_id}">Email update</button>`;
-    } else if (r.resident_id) {
-      action = `<p class="mt-1 text-xs">No email on record. <a class="font-semibold underline" href="/residents/${r.resident_id}">Add their email</a></p>`;
-    } else {
-      action = `<p class="mt-1 text-xs">No resident record yet, so no email. <button type="button" class="font-semibold underline" data-make-resident="${r.party_id}">Create a record to add their email</button></p>`;
-    }
-    const consent = r.resident_id
-      ? r.notify_ok ? '<span class="badge badge-verified">Agreed to updates</span>' : '<span class="badge badge-unverified">No consent yet</span>'
-      : '';
-    return `<li class="py-2">
-      <p class="text-sm font-semibold">${esc(r.full_name)} ${consent}</p>
-      ${r.email ? `<p class="text-xs muted">${esc(r.email)}</p>` : ''}
-      ${action}
-    </li>`;
-  };
-  const group = (role, title, hint) => {
-    const list = u.recipients.filter((r) => r.party_role === role);
-    if (!list.length) return '';
-    return `<div class="mt-3">
-      <h3 class="text-xs font-semibold uppercase tracking-wide muted">${title} <span class="font-normal normal-case">· ${hint}</span></h3>
-      <ul class="divide-y divide-slate-100 dark:divide-night-3">${list.map(person).join('')}</ul>
-    </div>`;
-  };
-  const people = group('complainant', 'Complainant', 'filed the complaint') + group('respondent', 'Respondent', 'the complaint is against them');
+  const people = u.recipients.map(personCard).join('');
   const history = u.history.length
-    ? `<ul class="mt-2 space-y-1.5 text-xs">${u.history
+    ? `<ul class="mt-2 space-y-2 text-xs">${u.history
+        .slice(0, 5)
         .map((h) => {
           const [cls, label] = NOTICE_STATUS[h.status] ?? ['badge-dismissed', h.status];
           const who = h.person_name ? `${esc(h.person_name)}${h.party_role ? ` <span class="muted">(${h.party_role})</span>` : ''}` : esc(h.recipient ?? '-');
-          return `<li><span class="badge ${cls}">${label}</span> ${esc(CHANNEL_LABELS[h.channel] ?? h.channel)} to ${who}
-            <span class="muted">· ${formatDateTime(h.created_at)}</span>${h.error ? `<div class="muted">${esc(h.error)}</div>` : ''}</li>`;
+          return `<li class="flex items-start justify-between gap-2"><span class="min-w-0">${who}<span class="block muted">${formatDateTime(h.created_at)}</span>${h.error ? `<span class="block muted">${esc(h.error)}</span>` : ''}</span><span class="badge ${cls} shrink-0">${label}</span></li>`;
         })
         .join('')}</ul>`
-    : '<p class="mt-1 text-xs muted">Nothing yet.</p>';
+    : '<p class="mt-1 text-xs muted">No email sent yet.</p>';
   return `<section class="card no-print scroll-mt-20" id="updates" aria-labelledby="upd-title">
     <div class="card-head"><h2 class="card-title" id="upd-title">Email updates</h2><a class="text-xs font-semibold underline" href="/emails?q=${encodeURIComponent(incident.blotter_no)}">All emails</a></div>
-    <div class="card-body">
-      <p class="text-sm">Email both sides a blotter update: the status, the date and the next step, ready to send. You can edit it first.</p>
-      ${people || '<p class="mt-2 text-sm muted">No complainant or respondent on this entry.</p>'}
-      <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide muted">Sent so far</h3>
-      ${history}
-      <p class="mt-4 border-t border-slate-100 pt-3 text-xs muted dark:border-night-3">${u.auto.email
-        ? '<strong class="text-emerald-700 dark:text-emerald-400">Automatic email is on.</strong> An update also goes out by itself on each case change to everyone here who agreed.'
-        : '<strong>Automatic email is off</strong> (no Mailjet keys). The button opens your own email app instead.'} Only the status is sent, never the narrative.</p>
+    <div class="card-body space-y-4">
+      <p class="text-sm muted">Send each side the latest status, date and next step. The message is ready; you can edit it first.</p>
+      ${people ? `<ul class="space-y-3">${people}</ul>` : '<p class="text-sm muted">No complainant or respondent on this entry.</p>'}
+      <div class="border-t border-slate-100 pt-3 dark:border-night-3">
+        <h3 class="text-xs font-semibold uppercase tracking-wide muted">Sent so far${u.history.length ? ` (${u.history.length})` : ''}</h3>
+        ${history}
+      </div>
+      <p class="flex items-start gap-2 rounded-lg bg-slate-50 p-2.5 text-xs dark:bg-night-2">
+        <span class="mt-1 size-2 shrink-0 rounded-full ${u.auto.email ? 'bg-emerald-500' : 'bg-slate-400'}" aria-hidden="true"></span>
+        <span>${u.auto.email
+          ? '<strong>Automatic email is on.</strong> Everyone here who agreed also gets an email by itself on each case change.'
+          : '<strong>Automatic email is off</strong> (no Mailjet keys). Email update opens your own email app instead.'} Only the status is sent, never the narrative.</span>
+      </p>
     </div>
   </section>`;
+}
+
+/** Add or change a person's email and consent without leaving the blotter entry. */
+async function addEmailDialog(incident, person) {
+  const values = await formDialog({
+    title: `${person.email ? 'Change the email of' : 'Add an email for'} ${person.full_name}`,
+    message: `${UPDATE_ROLE[person.party_role]?.label ?? 'Party'} on ${incident.blotter_no}. Blotter updates are sent to this email.`,
+    fields: [
+      { name: 'email', label: 'Email', type: 'email', required: true, value: person.email ?? '' },
+      { name: 'notify_ok', label: 'They agreed to receive case updates by email (ask them first)', type: 'checkbox', value: person.notify_ok },
+    ],
+    confirmLabel: 'Save email',
+  });
+  if (!values) return;
+  try {
+    await api(`/api/incidents/${incident.id}/parties/${person.party_id}/email`, {
+      method: 'PUT',
+      body: { email: values.email.trim(), notify_ok: Boolean(values.notify_ok) },
+    });
+    toast(`Email saved for ${person.full_name}.`);
+    load();
+  } catch (err) {
+    toast(err.message, 'error');
+  }
 }
 
 /**
@@ -343,15 +375,10 @@ function bindUpdates(incident) {
       if (person) composeDialog(incident, person);
     }),
   );
-  // A respondent usually has no resident record: make one, then add their email there.
-  document.querySelectorAll('[data-make-resident]').forEach((button) =>
-    button.addEventListener('click', async () => {
-      try {
-        const res = await withBusy(button, 'Creating…', () => api(`/api/incidents/${incident.id}/parties/${button.dataset.makeResident}/resident`, { method: 'POST' }));
-        window.location.href = `/residents/${res.id}?edit=email`;
-      } catch (err) {
-        toast(err.message, 'error');
-      }
+  document.querySelectorAll('[data-add-email]').forEach((button) =>
+    button.addEventListener('click', () => {
+      const person = incident.complainant_updates.recipients.find((r) => r.party_id === Number(button.dataset.addEmail));
+      if (person) addEmailDialog(incident, person);
     }),
   );
 }

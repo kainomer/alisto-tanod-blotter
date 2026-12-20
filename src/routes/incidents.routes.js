@@ -11,6 +11,7 @@ import {
   incidentStatusSchema,
   kpNoteSchema,
   manualNoticeSchema,
+  partyEmailSchema,
   peopleQuerySchema,
   voidSchema,
 } from '../validators/schemas.js';
@@ -41,6 +42,7 @@ router.patch('/:id/hearings/:hid', office, validateBody(hearingUpdateSchema), in
 // Email updates to complainants and respondents
 router.post('/:id/notifications', office, validateBody(manualNoticeSchema), incidents.manualNotice);
 router.post('/:id/parties/:pid/resident', office, incidents.partyResident);
+router.put('/:id/parties/:pid/email', office, validateBody(partyEmailSchema), incidents.partyEmail);
 
 // Printable documents
 router.get('/:id/certified-copy.pdf', office, validateQuery(certifiedCopyQuerySchema), incidents.certifiedCopy);

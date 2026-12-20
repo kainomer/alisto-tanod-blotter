@@ -75,7 +75,7 @@ A Node.js web system that replaces the paper blotter book and patrol logbook of 
   - **Hearing reminder** the day before each hearing.
   - **Email update** button: the secretary picks a **ready-made message** (blotter update, hearing reminder, "please bring a valid ID", "please come to the barangay hall"), edits it if needed, and presses **Send email now**; an **Email sent** pop-up confirms it. Without Mailjet keys it opens their own email app instead.
   - The respondent's emails have their own wording ("reklamo laban sa inyo", a summons to the hearing and what happens if they do not come) and never an ID reminder. ID notices go to complainants only.
-  - A respondent with no resident record gets one with **Create a record to add their email** on the entry.
+  - Each person on the entry shows two checks, **Email on record** and **Agreed to updates**. **Add email** saves the email and consent right there, without leaving the entry. If the person has no resident record yet (most respondents), it makes one; the purok is read from the address ("Purok 3, …").
   - **Emails sent** page (secretary, captain): every email with its status, searchable by name, email, blotter no. or subject, filterable by Sent / Failed / Not sent and by complainant or respondent. Each resident page also lists the emails that person received.
 - **Person records** (secretary, captain): search a name across every entry, even people without a resident record, flagging repeat respondents.
 - **Privacy (RA 10173):** a tanod sees ages, addresses, contact numbers and attachments only on entries they recorded. Privacy notice at `/privacy`, linked from the login page and the blotter form.
@@ -220,6 +220,7 @@ Authentication is an httpOnly, SameSite=Lax cookie (`tanod_session`) set by `POS
 | DELETE | `/api/incidents/:id/attachments/:aid` | Remove an attachment (audited) | none | `204` | Captain |
 | POST | `/api/incidents/:id/notifications` | Send an email update now (`email`, through Mailjet) or record one opened in the secretary's email app (`email_manual`) | `{ channel: "email"\|"email_manual", resident_id, template?, subject?, body? }` | `201 { "id": 12, "status": "sent" }` (`502` if Mailjet refused it) | Secretary, captain |
 | POST | `/api/incidents/:id/parties/:pid/resident` | Give a complainant or respondent with no record a resident record, so their email can be kept | none | `201 { "id": 71, "created": true }` (`200` if already linked) | Secretary, captain |
+| PUT | `/api/incidents/:id/parties/:pid/email` | Add or change a complainant's or respondent's email and consent from the entry (makes their resident record if needed) | `{ email, notify_ok }` | `200 { "resident_id": 71, "email": "...", "notify_ok": true }` | Secretary, captain |
 | GET | `/api/emails?q=&status=&role=&page=` | Every email sent to complainants and respondents, newest first | none | `200 { "data": [...], "counts": { "sent": 4, ... }, "pagination": {...} }` | Secretary, captain |
 | GET | `/api/incidents/people?q=name` | Person lookup across entries | none | `200 { "data": [{ "name": "...", "total": 3, "cases": [...] }] }` | Secretary, captain |
 
@@ -424,7 +425,7 @@ npm test > docs/test-results.txt
 npm run test:slop              # engineered vs. AI slop comparison
 ```
 
-**210 tests, all passing** (see [`docs/test-results.txt`](docs/test-results.txt)). Add a screenshot of `npm test` from your own PC as `docs/screenshots/10-npm-test.png`.
+**211 tests, all passing** (see [`docs/test-results.txt`](docs/test-results.txt)). Add a screenshot of `npm test` from your own PC as `docs/screenshots/10-npm-test.png`.
 
 | Test file | What it covers |
 |---|---|
@@ -438,7 +439,7 @@ npm run test:slop              # engineered vs. AI slop comparison
 | `test/api.auth.test.js` | Login (200/400/401/403), register (201/400/409, role cannot be self-assigned), logout ends the session on the server, change password, lockout after 5 wrong passwords, disabled accounts, forged cookie |
 | `test/api.incidents.test.js` | Search and filters, 404/400 ids, create 201, validation 400, 415, edit 200/403, status workflow, void instead of delete (405 on DELETE, captain only, reason required), Lupon hearings, settlement and repudiation, certified copy PDF, attachments (real image vs. fake file), privacy masking for tanods, person lookup |
 | `test/api.residents.test.js` | Resident records, duplicate check (409), masked ID numbers for tanods, ID photo (real image vs. fake file), verify/reject rules, case on hold until the ID is verified, picker on the blotter form |
-| `test/api.notifications.test.js` | Email through a **fake local Mailjet server**: only to people who agreed, never the narrative, failures logged without undoing the update, ready-made blotter update, Send email now, consent date, hearing reminder sent once, respondents with their own wording and no ID notices, a record for a respondent, the Emails sent list (office only) |
+| `test/api.notifications.test.js` | Email through a **fake local Mailjet server**: only to people who agreed, never the narrative, failures logged without undoing the update, ready-made blotter update, Send email now, consent date, hearing reminder sent once, respondents with their own wording and no ID notices, a record for a respondent, adding an email from the entry, the Emails sent list (office only) |
 | `test/api.patrols.test.js` | Scheduling 201/400/403/409, full lifecycle, entry time rule, delete permissions |
 | `test/api.users-reports.test.js` | Captain-only users API, 1 captain and 20+ secretaries and tanods, reports JSON/CSV/PDF, mocked geo search 200 and 502, helmet headers |
 | `test/api.fetch.test.js` | Starts the app on a free port and calls it with the built-in `fetch` (200, 400, 404) |

@@ -131,6 +131,11 @@ export const residentQuerySchema = {
   limit: { type: 'int', min: 1, max: 100, default: 20, label: 'Limit' },
 };
 
+export const partyEmailSchema = {
+  email: { type: 'email', required: true, label: 'Email' },
+  notify_ok: { type: 'boolean', default: false, label: 'Agreed to receive case updates' },
+};
+
 export const emailQuerySchema = {
   q: { type: 'string', max: 80, label: 'Search' },
   status: { type: 'enum', values: ['sent', 'failed', 'skipped', 'opened', 'queued'], label: 'Status' },
