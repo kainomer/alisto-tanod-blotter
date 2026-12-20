@@ -331,6 +331,27 @@ describe('Respondents get updates too, and the office sees every email', () => {
     assert.equal(after.resident_id, made.body.id);
   });
 
+  test('the email of a respondent with no record is added right from the entry, with consent and the purok', async () => {
+    const incident = (await tanod.post('/api/incidents').send(validIncident({
+      parties: [
+        { party_role: 'complainant', full_name: 'Pedro Santos', age: 45, sex: 'M', address: 'Purok 3' },
+        { party_role: 'respondent', full_name: 'Respondent Email Only', sex: 'F', address: 'Purok 5, Bolasi, San Fabian' },
+      ],
+    }))).body.incident;
+    const party = (await secretary.get(`/api/incidents/${incident.id}`)).body.incident.complainant_updates.recipients.find((r) => r.party_role === 'respondent');
+    const url = `/api/incidents/${incident.id}/parties/${party.party_id}/email`;
+    assert.equal((await tanod.put(url).send({ email: 'resp@example.com', notify_ok: true })).status, 403);
+    assert.equal((await secretary.put(url).send({ email: 'not-an-email', notify_ok: true })).status, 400);
+    const saved = await secretary.put(url).send({ email: 'resp@example.com', notify_ok: true });
+    assert.equal(saved.status, 200);
+    const after = (await secretary.get(`/api/incidents/${incident.id}`)).body.incident.complainant_updates.recipients.find((r) => r.party_role === 'respondent');
+    assert.equal(after.email, 'resp@example.com');
+    assert.equal(after.notify_ok, true);
+    const record = (await secretary.get(`/api/residents/${saved.body.resident_id}`)).body.resident;
+    assert.ok(record.consent_at, 'consent date kept as proof');
+    assert.equal(record.purok_name, 'Purok 5', 'purok read from the address');
+  });
+
   test('Emails sent lists every email with filters, for the office only; the resident page shows theirs', async () => {
     const { respondent, incident } = await caseWithRespondent();
     await secretary.patch(`/api/incidents/${incident.id}/status`).send({ status: 'under_mediation' });

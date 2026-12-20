@@ -49,6 +49,13 @@ export const NEEDS_VERIFIED_ID = Object.freeze(['under_mediation', 'settled', 'c
 const isOffice = (user) => user?.role === ROLES.SECRETARY || user?.role === ROLES.CAPTAIN;
 const idTypeLabel = (value) => ID_TYPES.find((t) => t.value === value)?.label ?? value;
 const idStatusLabel = (value) => ID_STATUSES.find((s) => s.value === value)?.label ?? value;
+/** "Purok 3, Bolasi, …" -> the id of Purok 3, so a record made from a blotter entry has its purok. */
+export function purokFromAddress(address) {
+  const n = /purok\s*(\d+)/i.exec(String(address ?? ''))?.[1];
+  if (!n) return null;
+  return getDb().prepare("SELECT id FROM puroks WHERE name = ? OR name LIKE ? ORDER BY id LIMIT 1").get(`Purok ${Number(n)}`, `Purok ${Number(n)} %`)?.id ?? null;
+}
+
 const normalName = (name) => String(name ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 
 /** Only the last 4 characters of an ID number are shown outside the office (RA 10173). */
@@ -329,8 +336,8 @@ export function linkParties(parties, user) {
   const byId = db.prepare('SELECT * FROM residents WHERE id = ?');
   const byName = db.prepare('SELECT * FROM residents WHERE full_name = ? COLLATE NOCASE');
   const insert = db.prepare(
-    `INSERT INTO residents (full_name, sex, contact_no, address, created_by, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO residents (full_name, sex, contact_no, address, purok_id, created_by, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   return parties.map((party, index) => {
     if (party.resident_id) {
@@ -353,7 +360,7 @@ export function linkParties(parties, user) {
     const name = party.full_name.trim().replace(/\s+/g, ' ');
     const match = byName.all(name).find((r) => normalName(r.address) === normalName(party.address));
     if (match) return { ...party, resident_id: match.id };
-    const id = insert.run(name, party.sex, party.contact_no, party.address, user.id, now, now).lastInsertRowid;
+    const id = insert.run(name, party.sex, party.contact_no, party.address, purokFromAddress(party.address), user.id, now, now).lastInsertRowid;
     audit({ userId: user.id, action: 'resident:create', entity: 'resident', entityId: id, details: { from: 'blotter entry' } });
     return { ...party, resident_id: id };
   });
@@ -373,12 +380,37 @@ export function residentForParty(incidentId, partyId, user) {
   const match = db.prepare('SELECT * FROM residents WHERE full_name = ? COLLATE NOCASE').all(name).find((r) => normalName(r.address) === normalName(party.address));
   const now = nowPH();
   const id = match?.id ?? db
-    .prepare('INSERT INTO residents (full_name, sex, contact_no, address, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(name, party.sex, party.contact_no, party.address, user.id, now, now).lastInsertRowid;
+    .prepare('INSERT INTO residents (full_name, sex, contact_no, address, purok_id, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(name, party.sex, party.contact_no, party.address, purokFromAddress(party.address), user.id, now, now).lastInsertRowid;
   db.prepare('UPDATE incident_parties SET resident_id = ? WHERE id = ?').run(id, partyId);
   if (!match) audit({ userId: user.id, action: 'resident:create', entity: 'resident', entityId: id, details: { from: `${party.party_role} on a blotter entry` } });
   audit({ userId: user.id, action: 'incident:link_resident', entity: 'incident', entityId: incidentId, details: { party_id: partyId, resident_id: id } });
   return { id: Number(id), created: !match };
+}
+
+/**
+ * Add or change the email (and consent) of a complainant or respondent right from the
+ * blotter entry: makes their resident record first if they have none. Only these two
+ * fields change, so a record missing other details (like the purok) can still be saved.
+ */
+export function setPartyEmail(incidentId, partyId, { email, notify_ok: notifyOk }, user) {
+  if (!isOffice(user)) throw new ForbiddenError('Only the secretary or captain can add an email');
+  const { id } = residentForParty(incidentId, partyId, user);
+  const row = findRow(id);
+  const consentChange = Boolean(notifyOk) === Boolean(row.notify_ok) ? null : notifyOk ? 'given' : 'withdrawn';
+  const now = nowPH();
+  getDb()
+    .prepare(
+      `UPDATE residents SET email = @email, notify_ok = @notify_ok, updated_at = @now
+         ${consentChange ? ', consent_at = @consent_at, consent_by = @consent_by' : ''} WHERE id = @id`,
+    )
+    .run({
+      email, notify_ok: notifyOk ? 1 : 0, now, id,
+      ...(consentChange ? { consent_at: consentChange === 'given' ? now : null, consent_by: consentChange === 'given' ? user.id : null } : {}),
+    });
+  audit({ userId: user.id, action: 'resident:update', entity: 'resident', entityId: id, details: { email: true } });
+  if (consentChange) audit({ userId: user.id, action: `resident:consent_${consentChange}`, entity: 'resident', entityId: id });
+  return { resident_id: id, email, notify_ok: Boolean(notifyOk) };
 }
 
 /** Complainants of an entry whose ID is not yet verified ([] when the case may move on). */

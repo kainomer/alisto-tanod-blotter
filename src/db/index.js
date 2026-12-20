@@ -177,6 +177,19 @@ function linkOldComplainants(database) {
   console.log(`[db] Linked ${rows.length} older complainant(s) to ${seen.size} resident record(s).`);
 }
 
+/** Records made from a blotter entry before the purok was read from the address ("Purok 3, …"). */
+function fillMissingPuroks(database) {
+  const rows = database.prepare("SELECT id, address FROM residents WHERE purok_id IS NULL AND is_resident = 1 AND address LIKE '%purok%'").all();
+  if (!rows.length) return;
+  const find = database.prepare('SELECT id FROM puroks WHERE name = ? OR name LIKE ? ORDER BY id LIMIT 1');
+  const set = database.prepare('UPDATE residents SET purok_id = ? WHERE id = ?');
+  for (const r of rows) {
+    const n = /purok\s*(\d+)/i.exec(r.address)?.[1];
+    const purok = n ? find.get(`Purok ${Number(n)}`, `Purok ${Number(n)} %`)?.id : null;
+    if (purok) set.run(purok, r.id);
+  }
+}
+
 export function getDb() {
   if (db) return db;
   const file = config.dbPath;
@@ -191,6 +204,7 @@ export function getDb() {
   migrateResidents(db);
   db.exec(schema);
   linkOldComplainants(db);
+  fillMissingPuroks(db);
   // Cases already under mediation before the Lupon tracking existed: start their clock
   // from the day they entered mediation.
   db.exec(`UPDATE incidents SET kp_stage = 'mediation', kp_started_at = COALESCE(

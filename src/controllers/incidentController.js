@@ -20,7 +20,7 @@ import { addAttachment, openAttachment, removeAttachment } from '../services/att
 import { writeCertifiedCopy, writeCfa, writeSettlement, writeSummons } from '../services/caseDocuments.js';
 import { audit } from '../services/auditService.js';
 import { AppError } from '../utils/errors.js';
-import { assertComplainantsVerified, residentForParty } from '../services/residentService.js';
+import { assertComplainantsVerified, residentForParty, setPartyEmail } from '../services/residentService.js';
 import { logManual, sendNow } from '../services/notificationService.js';
 
 export function list(req, res) {
@@ -156,6 +156,11 @@ export async function manualNotice(req, res) {
 export function partyResident(req, res) {
   const result = residentForParty(parseId(req.params.id), parseId(req.params.pid), req.user);
   res.status(result.created ? 201 : 200).json(result);
+}
+
+// Add or change a complainant's or respondent's email and consent from the entry.
+export function partyEmail(req, res) {
+  res.json(setPartyEmail(parseId(req.params.id), parseId(req.params.pid), req.valid, req.user));
 }
 
 // ---- Person lookup ----
