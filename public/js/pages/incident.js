@@ -170,7 +170,7 @@ function personCard(r) {
   const action = ready
     ? `<button type="button" class="btn btn-primary btn-sm w-full" data-compose data-party="${r.party_id}">Email update</button>`
     : `<button type="button" class="btn btn-secondary btn-sm w-full" data-add-email="${r.party_id}">Add email</button>`;
-  return `<li class="rounded-xl border ${role.ring} p-3">
+  return `<li class="flex flex-col rounded-xl border ${role.ring} p-3">
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0">
         <p class="text-[11px] font-bold uppercase tracking-wide ${role.cls}">${role.label} <span class="font-normal normal-case muted">· ${role.hint}</span></p>
@@ -180,7 +180,7 @@ function personCard(r) {
       ${r.email ? `<button type="button" class="shrink-0 text-xs font-semibold underline" data-add-email="${r.party_id}">Change</button>` : ''}
     </div>
     <ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">${check(Boolean(r.email), 'Email on record')}${check(r.notify_ok, 'Agreed to updates')}</ul>
-    <div class="mt-3">${action}</div>
+    <div class="mt-auto pt-3">${action}</div>
   </li>`;
 }
 
@@ -202,7 +202,7 @@ function updatesHtml(incident) {
     <div class="card-head"><h2 class="card-title" id="upd-title">Email updates</h2><a class="text-xs font-semibold underline" href="/emails?q=${encodeURIComponent(incident.blotter_no)}">All emails</a></div>
     <div class="card-body space-y-4">
       <p class="text-sm muted">Send each side the latest status, date and next step. The message is ready; you can edit it first.</p>
-      ${people ? `<ul class="space-y-3">${people}</ul>` : '<p class="text-sm muted">No complainant or respondent on this entry.</p>'}
+      ${people ? `<ul class="grid gap-3 sm:grid-cols-2">${people}</ul>` : '<p class="text-sm muted">No complainant or respondent on this entry.</p>'}
       <div class="border-t border-slate-100 pt-3 dark:border-night-3">
         <h3 class="text-xs font-semibold uppercase tracking-wide muted">Sent so far${u.history.length ? ` (${u.history.length})` : ''}</h3>
         ${history}
@@ -424,6 +424,33 @@ function attachmentsHtml(incident) {
   </section>`;
 }
 
+// Where the case stands, at a glance: Filed -> Mediation -> Resolved (how it ended).
+const RESOLVED = { settled: 'Settled', cfa_issued: 'Certificate to file action', endorsed_police: 'Endorsed to police', dismissed: 'Dismissed' };
+function progressHtml(incident) {
+  if (incident.voided_at) return '';
+  const st = incident.status;
+  const stage = st === 'filed' ? 0 : st === 'under_mediation' ? 1 : 2;
+  const skippedMediation = stage === 2 && !incident.hearings?.length && !incident.kp;
+  const steps = [
+    { label: 'Filed', sub: 'Recorded in the blotter' },
+    { label: 'Mediation', sub: skippedMediation ? 'Not needed' : 'Hearings with the Punong Barangay' },
+    { label: stage === 2 ? RESOLVED[st] ?? 'Resolved' : 'Resolved', sub: stage === 2 ? 'Case closed at the barangay' : 'Settled, CFA, endorsed or dismissed' },
+  ];
+  return `<ol class="no-print mt-5 grid grid-cols-3 gap-2" aria-label="Case progress">${steps
+    .map((step, i) => {
+      const done = i < stage || (i === 2 && stage === 2);
+      const now = i === stage && stage < 2;
+      const bar = done ? 'bg-emerald-500' : now ? 'bg-civic-700 dark:bg-amber-400' : 'bg-slate-200 dark:bg-night-3';
+      const text = done || now ? '' : 'muted';
+      return `<li class="min-w-0" ${now ? 'aria-current="step"' : ''}>
+        <div class="h-1.5 rounded-full ${bar}"></div>
+        <p class="mt-2 truncate text-sm font-semibold ${text}">${done ? '✓ ' : ''}${esc(step.label)}${now ? ' <span class="text-xs font-normal muted">(now)</span>' : ''}</p>
+        <p class="hidden truncate text-xs muted sm:block">${esc(step.sub)}</p>
+      </li>`;
+    })
+    .join('')}</ol>`;
+}
+
 function render(incident) {
   const p = incident.permissions;
   document.title = `${incident.blotter_no} · Bolasi Tanod Blotter`;
@@ -442,6 +469,7 @@ function render(incident) {
         ${p.canVoid ? '<button type="button" class="btn btn-danger" id="void-btn">Void entry</button>' : ''}
       </div>
     </div>
+    ${progressHtml(incident)}
 
     ${incident.voided_at ? `<div class="mt-4 rounded-xl bg-slate-100 p-4 text-sm ring-1 ring-slate-300 dark:bg-night-2 dark:ring-night-3" role="note">
       <p class="font-semibold">${statusBadge('voided', 'Voided')} Voided on ${formatDateTime(incident.voided_at)} by ${esc(incident.voided_by_name)}</p>
@@ -467,22 +495,22 @@ function render(incident) {
           <div class="card-head"><h2 class="card-title" id="p-title">People involved (${incident.parties.length})</h2></div>
           ${partiesHtml(incident.parties, incident.permissions.canPrintDocuments)}
         </section>
+        ${updatesHtml(incident)}
+        ${luponHtml(incident)}
         ${attachmentsHtml(incident)}
         ${incident.lat !== null ? `<section class="card overflow-hidden" aria-labelledby="m-title"><div class="card-head"><h2 class="card-title" id="m-title">Location</h2><span class="text-xs muted">${incident.lat}, ${incident.lng}</span></div><div id="detail-map" class="h-64"></div></section>` : ''}
-      </div>
-      <div class="space-y-6">
-        <section class="card no-print" aria-labelledby="s-title">
-          <div class="card-head"><h2 class="card-title" id="s-title">Case status</h2></div>
-          <div class="card-body">${statusPanelHtml(incident)}</div>
-        </section>
-        ${luponHtml(incident)}
-        ${updatesHtml(incident)}
-        ${documentsHtml(incident)}
         <section class="card" aria-labelledby="h-title">
           <div class="card-head"><h2 class="card-title" id="h-title">History</h2></div>
           <div class="card-body">${historyHtml(incident.history)}</div>
         </section>
       </div>
+      <aside class="space-y-6 lg:sticky lg:top-6 lg:self-start" aria-label="Actions">
+        <section class="card no-print" aria-labelledby="s-title">
+          <div class="card-head"><h2 class="card-title" id="s-title">Case status</h2></div>
+          <div class="card-body">${statusPanelHtml(incident)}</div>
+        </section>
+        ${documentsHtml(incident)}
+      </aside>
     </div>`;
 
   document.getElementById('print-btn').addEventListener('click', () => window.print());
