@@ -10,6 +10,7 @@ import {
   incidentQuerySchema,
   incidentStatusSchema,
   kpNoteSchema,
+  manualNoticeSchema,
   peopleQuerySchema,
   voidSchema,
 } from '../validators/schemas.js';
@@ -36,6 +37,9 @@ router.post('/:id/kp/conciliation', office, validateBody(kpNoteSchema), incident
 router.post('/:id/kp/extend', requireRole('captain'), validateBody(kpNoteSchema), incidents.extend);
 router.post('/:id/hearings', office, validateBody(hearingSchema), incidents.addHearing);
 router.patch('/:id/hearings/:hid', office, validateBody(hearingUpdateSchema), incidents.editHearing);
+
+// Case updates for complainants (the secretary texts or emails from their own phone)
+router.post('/:id/notifications', office, validateBody(manualNoticeSchema), incidents.manualNotice);
 
 // Printable documents
 router.get('/:id/certified-copy.pdf', office, validateQuery(certifiedCopyQuerySchema), incidents.certifiedCopy);

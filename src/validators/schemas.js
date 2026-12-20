@@ -3,6 +3,8 @@ import { BARANGAY } from '../config.js';
 import { CATEGORY_VALUES, HEARING_STATUS_VALUES, PARTY_ROLES, STATUS_VALUES, coordinatesProblem, incidentTimeProblem, partiesProblem } from '../services/incidentRules.js';
 import { ENTRY_TYPES, SHIFT_STATUSES, SHIFT_TYPES } from '../services/patrolRules.js';
 import { ROLE_VALUES, USER_STATUSES } from '../services/roles.js';
+import { ID_STATUS_VALUES, ID_TYPE_VALUES } from '../services/residentService.js';
+import { todayPH } from '../utils/dates.js';
 import { passwordProblem } from '../utils/password.js';
 import { assertValid } from '../utils/validate.js';
 import { ValidationError } from '../utils/errors.js';
@@ -81,6 +83,62 @@ export const partySchema = {
   sex: { type: 'enum', values: ['M', 'F'], label: 'Sex' },
   address: { type: 'string', max: 160, label: 'Address' },
   contact_no: { type: 'phone', label: 'Contact number' },
+  resident_id: { type: 'int', min: 1, label: 'Resident record' },
+};
+
+// ---- Residents (complainant identity records) ----
+export const residentSchema = {
+  full_name: { type: 'string', required: true, label: 'Full name', min: 3, max: 80, pattern: NAME_RE, patternMessage: 'Full name can only contain letters, spaces, periods and hyphens' },
+  birthdate: {
+    type: 'date',
+    label: 'Birthdate',
+    custom: (v) => (v > todayPH() ? 'Birthdate cannot be in the future' : v < '1900-01-01' ? 'Birthdate is too far in the past' : null),
+  },
+  sex: { type: 'enum', values: ['M', 'F'], label: 'Sex' },
+  contact_no: { type: 'phone', label: 'Mobile number' },
+  email: { type: 'email', label: 'Email' },
+  notify_ok: { type: 'boolean', default: false, label: 'Agreed to receive case updates' },
+  address: { type: 'string', max: 160, label: 'Address' },
+  purok_id: { type: 'int', min: 1, label: 'Purok' },
+  is_resident: { type: 'boolean', default: true, label: 'Lives in Bolasi' },
+  id_type: { type: 'enum', values: ID_TYPE_VALUES, label: 'ID type' },
+  id_number: {
+    type: 'string',
+    min: 4,
+    max: 40,
+    label: 'ID number',
+    pattern: /^[A-Za-z0-9][A-Za-z0-9 -]*$/,
+    patternMessage: 'ID number can only use letters, numbers, spaces and hyphens',
+    custom: (v, input) => (!input.id_type ? 'Choose the ID type for this number' : null),
+  },
+};
+
+/** Resident body plus the rule that a Bolasi resident needs a purok. */
+export function parseResident(body) {
+  const data = assertValid(residentSchema, body);
+  if (data.is_resident && !data.purok_id) {
+    throw new ValidationError('Choose the purok where the person lives', [{ field: 'purok_id', message: 'Choose the purok' }]);
+  }
+  if (!data.is_resident) data.purok_id = null;
+  return data;
+}
+
+export const residentQuerySchema = {
+  q: { type: 'string', max: 80, label: 'Search' },
+  id_status: { type: 'enum', values: ID_STATUS_VALUES, label: 'ID status' },
+  purok_id: { type: 'int', min: 1, label: 'Purok' },
+  page: { type: 'int', min: 1, default: 1, label: 'Page' },
+  limit: { type: 'int', min: 1, max: 100, default: 20, label: 'Limit' },
+};
+
+export const idDecisionSchema = {
+  decision: { type: 'enum', required: true, values: ['verified', 'rejected'], label: 'Decision' },
+  note: { type: 'string', max: 300, label: 'Note' },
+};
+
+export const manualNoticeSchema = {
+  channel: { type: 'enum', required: true, values: ['email_manual', 'sms_manual'], label: 'Channel' },
+  resident_id: { type: 'int', required: true, min: 1, label: 'Complainant' },
 };
 
 export const incidentSchema = {

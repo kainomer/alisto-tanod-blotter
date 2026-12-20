@@ -1,0 +1,229 @@
+// Case updates for complainants: an email (Mailjet) and a text message (Twilio) each time
+// their case moves (mediation, hearing, settlement, certificate, ID check).
+//
+//   - Both services are optional. Without their keys nothing is sent and the update is
+//     logged as "skipped", so the secretary can still text or email it from their phone.
+//   - Sending never blocks or fails the request that caused it: it runs after the
+//     response, and its result (sent / failed) is saved in the notifications table.
+//   - Only the case status is sent, never the narrative or the other party's details
+//     (Data Privacy Act, RA 10173).
+import { config, BARANGAY } from '../config.js';
+import { getDb } from '../db/index.js';
+import { audit } from './auditService.js';
+import { AppError, NotFoundError, ValidationError } from '../utils/errors.js';
+import { nowPH } from '../utils/dates.js';
+
+const pending = new Set();
+const TIMEOUT_MS = 8000;
+
+/** Which automatic channels are switched on (the keys are set on the server). */
+export const deliveryStatus = () => ({ email: config.mailjet.enabled, sms: config.twilio.enabled });
+
+/** 09171234567 or +639171234567 -> +639171234567 (the format Twilio needs). */
+export function toE164(number) {
+  const clean = String(number ?? '').replace(/[\s-]/g, '');
+  if (/^\+639\d{9}$/.test(clean)) return clean;
+  if (/^09\d{9}$/.test(clean)) return `+63${clean.slice(1)}`;
+  return null;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** '2026-12-22 14:00' -> 'Dec 22, 2026, 2:00 PM' */
+export function readableDateTime(value) {
+  if (!value) return '';
+  const [date, time = '00:00'] = value.split(' ');
+  const [y, m, d] = date.split('-').map(Number);
+  const [hh, mm] = time.split(':').map(Number);
+  return `${MONTHS[m - 1]} ${d}, ${y}, ${((hh + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'}`;
+}
+
+/** The update itself, in plain Filipino. Returns { subject, text, sms }. */
+export function buildMessage(incident, event, extra = {}, name = '') {
+  const no = incident.blotter_no;
+  const lines = {
+    'status:filed': `Naitala na po ang inyong reklamo sa blotter ng Barangay ${BARANGAY.name}. Ang inyong blotter number ay ${no}. Dalhin po ang valid ID sa barangay hall kung hindi pa ito na-verify.`,
+    'status:under_mediation': `Ang inyong reklamo ay nasa mediation na ng Punong Barangay. Hintayin po ang patawag (summons) na may petsa ng pagdinig.`,
+    'status:settled': 'Naayos na po ang inyong reklamo sa pamamagitan ng kasunduan (amicable settlement). May 10 araw ang bawat partido para tumutol kung may pandaraya, karahasan o pananakot.',
+    'status:cfa_issued': `Hindi naayos ang kaso sa barangay. Naglabas ang Lupon ng Certificate to File Action${incident.cfa_no ? ` (${incident.cfa_no})` : ''}. Maaari na po kayong magsampa ng kaso sa korte o sa piskal.`,
+    'status:endorsed_police': `Ang inyong reklamo ay ini-endorse na po ng barangay sa ${BARANGAY.municipality} PNP para sa tamang aksyon.`,
+    'status:dismissed': 'Isinara na po ng barangay ang inyong reklamo. Pumunta po sa barangay hall kung may tanong.',
+    hearing: `May pagdinig po ang inyong kaso sa ${readableDateTime(extra.scheduled_at)} sa ${extra.venue || 'Barangay Hall'}. Dumating po nang maaga at dalhin ang valid ID.`,
+    id_verified: 'Na-verify na po ng barangay ang inyong valid ID. Maaari nang ituloy ang proseso ng inyong reklamo.',
+    id_rejected: `Hindi po tinanggap ang ipinakitang ID${extra.note ? ` (${extra.note})` : ''}. Bumalik po sa barangay hall na may valid ID para maituloy ang inyong reklamo.`,
+  };
+  const body = lines[event];
+  if (!body) return null;
+  const greeting = name ? `Magandang araw po, ${name}.` : 'Magandang araw po.';
+  return {
+    subject: `Update sa inyong blotter ${no} - Barangay ${BARANGAY.name}`,
+    text: `${greeting}\n\n${body}\n\nBlotter no.: ${no}\nReklamo: ${incident.title}\n\nBarangay ${BARANGAY.name}, ${BARANGAY.municipality}, ${BARANGAY.province}\nAwtomatikong mensahe ito. Para sa mga tanong, pumunta po sa barangay hall.`,
+    sms: `Brgy. ${BARANGAY.name} blotter ${no}: ${body}`,
+  };
+}
+
+function findIncident(id) {
+  const incident = getDb().prepare('SELECT id, blotter_no, title, status, cfa_no, voided_at FROM incidents WHERE id = ?').get(id);
+  if (!incident) throw new NotFoundError('Blotter entry');
+  return incident;
+}
+
+/** Complainants of an entry with where to reach them (email on the resident record, mobile from either). */
+export function complainantContacts(incidentId, onlyResidentId = null) {
+  return getDb()
+    .prepare(
+      `SELECT x.full_name, x.resident_id, r.email, COALESCE(r.contact_no, x.contact_no) AS contact_no, COALESCE(r.notify_ok, 0) AS notify_ok
+       FROM incident_parties x LEFT JOIN residents r ON r.id = x.resident_id
+       WHERE x.incident_id = ? AND x.party_role = 'complainant' ${onlyResidentId ? 'AND x.resident_id = ?' : ''}
+       ORDER BY x.id`,
+    )
+    .all(...(onlyResidentId ? [incidentId, onlyResidentId] : [incidentId]));
+}
+
+// ---------- The two outside services (HTTPS, so they work on Render's free plan) ----------
+async function postJson(url, body, auth) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: `Basic ${auth}` },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, data };
+}
+
+/** Mailjet Send API v3.1 */
+export async function sendEmail({ to, name, subject, text }) {
+  const mj = config.mailjet;
+  const auth = Buffer.from(`${mj.apiKey}:${mj.secretKey}`).toString('base64');
+  const { ok, status, data } = await postJson(
+    mj.apiUrl,
+    { Messages: [{ From: { Email: mj.fromEmail, Name: mj.fromName }, To: [{ Email: to, Name: name }], Subject: subject, TextPart: text }] },
+    auth,
+  );
+  const message = data?.Messages?.[0];
+  if (!ok || message?.Status !== 'success') {
+    const reason = message?.Errors?.[0]?.ErrorMessage ?? data?.ErrorMessage ?? `HTTP ${status}`;
+    throw new Error(`Mailjet did not send it: ${reason}`);
+  }
+}
+
+/** Twilio Messages API (form-encoded) */
+export async function sendSms({ to, body }) {
+  const tw = config.twilio;
+  const auth = Buffer.from(`${tw.accountSid}:${tw.authToken}`).toString('base64');
+  const res = await fetch(`${tw.apiBase}/2010-04-01/Accounts/${encodeURIComponent(tw.accountSid)}/Messages.json`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json', Authorization: `Basic ${auth}` },
+    body: new URLSearchParams({ To: to, From: tw.fromNumber, Body: body }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`Twilio did not send it: ${data?.message ?? `HTTP ${res.status}`}`);
+}
+
+// ---------- Logging and sending ----------
+function insertRow(row) {
+  return getDb()
+    .prepare(
+      `INSERT INTO notifications (incident_id, resident_id, channel, event, recipient, subject, body, status, error, created_by, created_at, sent_at)
+       VALUES (@incident_id, @resident_id, @channel, @event, @recipient, @subject, @body, @status, @error, @created_by, @created_at, @sent_at)`,
+    )
+    .run({ error: null, sent_at: null, subject: null, ...row }).lastInsertRowid;
+}
+
+function finish(id, status, error = null) {
+  try {
+    getDb().prepare('UPDATE notifications SET status = ?, error = ?, sent_at = ? WHERE id = ?').run(status, error, status === 'sent' ? nowPH() : null, id);
+  } catch {
+    // The database may be closed (server shutting down); the row stays "queued".
+  }
+}
+
+function queue(id, send) {
+  const job = send()
+    .then(() => finish(id, 'sent'))
+    .catch((err) => {
+      console.error(`[notify] ${err.message}`);
+      finish(id, 'failed', String(err.message).slice(0, 300));
+    })
+    .finally(() => pending.delete(job));
+  pending.add(job);
+}
+
+/** Wait for every email and text still being sent (tests, and a clean shutdown). */
+export const flushNotifications = () => Promise.allSettled([...pending]);
+
+/**
+ * Tell the complainants of an entry about an update, by email and text. Never throws:
+ * a notice that cannot be sent must not undo the case update that caused it.
+ */
+export function notifyComplainants(incidentId, event, extra = {}, user = null, { onlyResidentId = null } = {}) {
+  try {
+    const incident = findIncident(incidentId);
+    if (incident.voided_at) return;
+    const on = deliveryStatus();
+    const now = nowPH();
+    // Only people who agreed to receive updates (consent, RA 10173) are sent anything.
+    for (const person of complainantContacts(incidentId, onlyResidentId).filter((p) => p.notify_ok)) {
+      const msg = buildMessage(incident, event, extra, person.full_name);
+      if (!msg) return;
+      const base = { incident_id: incidentId, resident_id: person.resident_id, event, created_by: user?.id ?? null, created_at: now };
+      if (person.email) {
+        const id = insertRow({ ...base, channel: 'email', recipient: person.email, subject: msg.subject, body: msg.text, status: on.email ? 'queued' : 'skipped', error: on.email ? null : 'Automatic email is off (Mailjet keys are not set)' });
+        if (on.email) queue(id, () => sendEmail({ to: person.email, name: person.full_name, subject: msg.subject, text: msg.text }));
+      }
+      const mobile = toE164(person.contact_no);
+      if (mobile) {
+        const id = insertRow({ ...base, channel: 'sms', recipient: mobile, body: msg.sms, status: on.sms ? 'queued' : 'skipped', error: on.sms ? null : 'Automatic SMS is off (Twilio keys are not set)' });
+        if (on.sms) queue(id, () => sendSms({ to: mobile, body: msg.sms }));
+      }
+    }
+  } catch (err) {
+    console.error(`[notify] could not prepare the update: ${err.message}`);
+  }
+}
+
+/** The update that fits the case right now, for the secretary's "Text" and "Email" buttons. */
+export function currentUpdate(incidentId) {
+  const incident = findIncident(incidentId);
+  const hearing = incident.status === 'under_mediation'
+    ? getDb().prepare("SELECT scheduled_at, venue FROM hearings WHERE incident_id = ? AND status = 'scheduled' AND scheduled_at >= ? ORDER BY scheduled_at LIMIT 1").get(incidentId, nowPH())
+    : null;
+  const [event, extra] = hearing ? ['hearing', hearing] : [`status:${incident.status}`, {}];
+  return { event, extra, incident };
+}
+
+/** Everything the office needs on the blotter entry: who to tell, the message, and what was sent. */
+export function updatesForIncident(incidentId) {
+  const { event, extra, incident } = currentUpdate(incidentId);
+  const recipients = complainantContacts(incidentId).map((p) => {
+    const msg = buildMessage(incident, event, extra, p.full_name);
+    return { ...p, notify_ok: Boolean(p.notify_ok), mobile: toE164(p.contact_no), subject: msg?.subject ?? null, text: msg?.text ?? null, sms: msg?.sms ?? null };
+  });
+  const history = getDb()
+    .prepare(
+      `SELECT n.id, n.channel, n.event, n.recipient, n.status, n.error, n.created_at, n.sent_at, u.full_name AS created_by_name
+       FROM notifications n LEFT JOIN users u ON u.id = n.created_by WHERE n.incident_id = ? ORDER BY n.id DESC LIMIT 30`,
+    )
+    .all(incidentId);
+  return { auto: deliveryStatus(), event, recipients, history };
+}
+
+/** The secretary opened a text or email on their own phone: keep a record of it. */
+export function logManual(incidentId, { channel, resident_id: residentId }, user) {
+  const incident = findIncident(incidentId);
+  if (incident.voided_at) throw new AppError('This blotter entry was voided', 409);
+  const person = complainantContacts(incidentId, residentId)[0];
+  if (!person) throw new ValidationError('That person is not a complainant on this entry', [{ field: 'resident_id', message: 'Not a complainant here' }]);
+  const recipient = channel === 'sms_manual' ? toE164(person.contact_no) : person.email;
+  if (!recipient) throw new ValidationError(channel === 'sms_manual' ? 'No mobile number on record for this complainant' : 'No email on record for this complainant');
+  const { event, extra } = currentUpdate(incidentId);
+  const msg = buildMessage(incident, event, extra, person.full_name);
+  const id = insertRow({
+    incident_id: incidentId, resident_id: residentId, channel, event, recipient,
+    subject: channel === 'email_manual' ? msg.subject : null, body: channel === 'sms_manual' ? msg.sms : msg.text,
+    status: 'opened', created_by: user.id, created_at: nowPH(),
+  });
+  audit({ userId: user.id, action: `notify:${channel}`, entity: 'incident', entityId: incidentId, details: { resident_id: residentId } });
+  return { id };
+}

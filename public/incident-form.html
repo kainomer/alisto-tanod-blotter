@@ -161,6 +161,22 @@
               <label class="label">Address</label>
               <input class="input" data-party="address" maxlength="160" placeholder="Purok, barangay, town">
             </div>
+            <div class="sm:col-span-6 rounded-lg bg-slate-50 p-3 dark:bg-night-2" data-resident-box data-field-wrap>
+              <input type="hidden" data-party="resident_id">
+              <div class="flex flex-wrap items-center justify-between gap-2" data-resident-chosen hidden>
+                <p class="text-sm"><span class="font-semibold" data-resident-name></span> <span class="muted" data-resident-meta></span> <span data-resident-badge></span></p>
+                <button type="button" class="btn btn-ghost btn-sm" data-resident-clear>Change</button>
+              </div>
+              <div data-resident-search>
+                <label class="label">Resident record</label>
+                <div class="flex flex-wrap gap-2">
+                  <input class="input min-w-0 flex-1" type="search" data-resident-q placeholder="Search by name" autocomplete="off" maxlength="80" aria-label="Search resident records">
+                  <button type="button" class="btn btn-secondary btn-sm" data-resident-new>Register with ID</button>
+                </div>
+                <ul class="mt-2 space-y-1" data-resident-results></ul>
+              </div>
+              <p class="hint mt-2" data-resident-hint></p>
+            </div>
           </div>
         </fieldset>
       </template>

@@ -4,6 +4,7 @@ import {
   showFieldErrors, clearFieldErrors, withBusy, setFlash, toast, saveDraft, loadDraft, removeDraft, debounce,
 } from '../core.js';
 import { createMap, isInsideBolasi, purokMarker } from '../mapkit.js';
+import { idBadge, openResidentDialog } from '../residentForm.js';
 
 const form = document.getElementById('incident-form');
 const partiesBox = document.getElementById('parties');
@@ -30,6 +31,109 @@ function renumberParties() {
   });
 }
 
+// ---------- Resident record of each person (every complainant is tracked) ----------
+const ID_LABELS = { verified: 'ID verified', unverified: 'ID not yet verified', rejected: 'ID rejected' };
+
+function residentHint(node) {
+  const role = node.querySelector('[data-party="party_role"]').value;
+  const linked = node.querySelector('[data-party="resident_id"]').value;
+  node.querySelector('[data-resident-hint]').textContent = role === 'complainant'
+    ? linked
+      ? node.dataset.idStatus === 'verified'
+        ? 'ID verified. The case can go to mediation when the office is ready.'
+        : 'Mediation and hearings wait until this ID is verified by the secretary or captain.'
+      : 'Every complainant is tracked. Pick their record, or register them with their valid ID. If you skip this, a record is made from the details above and the ID is checked later.'
+    : 'Optional: link the person so the office sees all their entries.';
+}
+
+/** Show the chosen record and fill the person's details from it. */
+function chooseResident(node, r, { fill = true } = {}) {
+  node.querySelector('[data-party="resident_id"]').value = r.id;
+  node.querySelector('[data-resident-name]').textContent = r.full_name;
+  node.querySelector('[data-resident-meta]').textContent = [r.purok_name, r.age ? `${r.age} yrs` : ''].filter(Boolean).join(' · ');
+  const status = r.id_status ?? r.resident_id_status;
+  node.dataset.idStatus = status ?? '';
+  node.querySelector('[data-resident-badge]').innerHTML = status ? idBadge(status, ID_LABELS[status]) : '';
+  node.querySelector('[data-resident-chosen]').hidden = false;
+  node.querySelector('[data-resident-search]').hidden = true;
+  node.querySelector('[data-resident-results]').innerHTML = '';
+  const name = node.querySelector('[data-party="full_name"]');
+  name.value = r.full_name;
+  name.readOnly = true;
+  if (fill) {
+    const set = (key, value) => {
+      const input = node.querySelector(`[data-party="${key}"]`);
+      if (value !== null && value !== undefined && value !== '' && !input.value) {
+        input.value = value;
+        node._autofilled = [...(node._autofilled ?? []), key];
+      }
+    };
+    set('age', r.age);
+    set('sex', r.sex);
+    set('address', r.address);
+    set('contact_no', r.contact_no);
+  }
+  residentHint(node);
+  dirty = true;
+}
+
+function clearResident(node) {
+  node.querySelector('[data-party="resident_id"]').value = '';
+  node.querySelector('[data-resident-chosen]').hidden = true;
+  node.querySelector('[data-resident-search]').hidden = false;
+  node.querySelector('[data-party="full_name"]').readOnly = false;
+  // Details copied from the previous record belong to that person, not the next one.
+  for (const key of node._autofilled ?? []) node.querySelector(`[data-party="${key}"]`).value = '';
+  node._autofilled = [];
+  node.dataset.idStatus = '';
+  residentHint(node);
+}
+
+const searchResidents = debounce(async (node, q) => {
+  const list = node.querySelector('[data-resident-results]');
+  if (q.length < 2) {
+    list.innerHTML = '';
+    return;
+  }
+  try {
+    const { data } = await api('/api/residents', { query: { q, limit: 6 } });
+    node._residents = data;
+    list.innerHTML = data.length
+      ? data
+          .map((r, i) => `<li><button type="button" class="flex w-full flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-left text-sm hover:bg-slate-50 dark:border-night-3 dark:bg-night dark:hover:bg-night-3" data-resident-pick="${i}">
+              <span><span class="font-semibold">${esc(r.full_name)}</span> <span class="muted">${esc([r.is_resident ? r.purok_name : 'Not from Bolasi', r.age ? `${r.age} yrs` : ''].filter(Boolean).join(' · '))}</span></span>
+              ${idBadge(r.id_status, r.id_status_label)}</button></li>`)
+          .join('')
+      : '<li class="text-sm muted">No record with that name. Register the person with their ID.</li>';
+  } catch (err) {
+    list.innerHTML = `<li class="text-sm text-rose-700">${esc(err.message)}</li>`;
+  }
+}, 250);
+
+function bindResidentBox(node) {
+  node.querySelector('[data-resident-q]').addEventListener('input', (e) => searchResidents(node, e.target.value.trim()));
+  node.querySelector('[data-resident-results]').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-resident-pick]');
+    if (btn) chooseResident(node, node._residents[Number(btn.dataset.residentPick)]);
+  });
+  node.querySelector('[data-resident-clear]').addEventListener('click', () => clearResident(node));
+  node.querySelector('[data-party="party_role"]').addEventListener('change', () => residentHint(node));
+  node.querySelector('[data-resident-new]').addEventListener('click', async () => {
+    const value = (key) => node.querySelector(`[data-party="${key}"]`).value.trim() || undefined;
+    const saved = await openResidentDialog({
+      prefill: { full_name: value('full_name') ?? node.querySelector('[data-resident-q]').value.trim(), sex: value('sex'), address: value('address'), contact_no: value('contact_no') },
+    });
+    if (!saved) return;
+    if (saved.existing) {
+      toast(`${saved.full_name} already has a record. It is now linked.`);
+      chooseResident(node, { id: saved.id, full_name: saved.full_name }, { fill: false });
+      return;
+    }
+    toast(`${saved.full_name} registered.`);
+    chooseResident(node, saved);
+  });
+}
+
 function addParty(party = {}) {
   if (partiesBox.children.length >= 10) return toast('A blotter entry can list at most 10 people.', 'error');
   const node = template.content.firstElementChild.cloneNode(true);
@@ -38,6 +142,9 @@ function addParty(party = {}) {
     if (input && value !== null && value !== undefined) input.value = value;
   }
   partiesBox.append(node);
+  bindResidentBox(node);
+  if (party.resident_id) chooseResident(node, { id: party.resident_id, full_name: party.full_name, resident_id_status: party.resident_id_status }, { fill: false });
+  else residentHint(node);
   renumberParties();
   return node;
 }
@@ -49,6 +156,7 @@ function readParties() {
       party[input.dataset.party] = input.value.trim();
     });
     if (party.age !== '') party.age = Number(party.age);
+    party.resident_id = party.resident_id ? Number(party.resident_id) : null;
     return party;
   });
 }
@@ -381,7 +489,18 @@ async function loadExisting() {
 
 if (!editId) {
   form.incident_at.value = toInputDateTime(nowPH());
-  addParty({ party_role: 'complainant' });
+  const first = addParty({ party_role: 'complainant' });
+  // "New entry for this person" from a resident record.
+  const residentId = Number(new URLSearchParams(window.location.search).get('resident'));
+  if (residentId) {
+    api(`/api/residents/${residentId}`)
+      .then(({ resident }) => {
+        chooseResident(first, resident);
+        if (resident.purok_id) form.purok_id.value = resident.purok_id;
+        dirty = false;
+      })
+      .catch(() => {});
+  }
   offerDraft();
 }
 syncOnline();

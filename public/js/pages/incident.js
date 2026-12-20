@@ -14,12 +14,28 @@ const ROLE_STYLE = {
   witness: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
 };
 
+const ID_LABELS = { verified: 'ID verified', unverified: 'ID not yet verified', rejected: 'ID rejected' };
+
+/** The case waits for the complainant's verified ID before mediation (like the desk at the hall). */
+function idHoldHtml(incident) {
+  if (!incident.id_check?.on_hold) return '';
+  const office = incident.permissions.canPrintDocuments;
+  const names = incident.id_check.waiting
+    .map((w) => (office && w.resident_id ? `<a class="font-semibold underline" href="/residents/${w.resident_id}">${esc(w.full_name)}</a>` : `<strong>${esc(w.full_name)}</strong>`))
+    .join(', ');
+  return `<div class="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200 dark:bg-amber-950/50 dark:text-amber-100 dark:ring-amber-800" role="status">
+    <p class="font-semibold">On hold: the complainant's ID is not yet verified</p>
+    <p class="mt-1">Waiting: ${names}. ${office ? 'Open the record, check their valid ID, then verify it.' : 'Ask the complainant to show a valid ID at the barangay hall; the secretary or captain verifies it.'} Mediation, hearings and certified copies wait until then. The captain may still endorse the case to the police or dismiss it.</p>
+  </div>`;
+}
+
 function partiesHtml(parties, office) {
   return `<ul class="divide-y divide-slate-100 dark:divide-night-3">${parties
     .map(
       (p) => `<li class="flex flex-wrap items-start justify-between gap-2 px-4 py-3 sm:px-5">
         <div>
-          <p class="font-semibold">${office ? `<a class="hover:underline" href="/people?q=${encodeURIComponent(p.full_name)}" title="Other entries with this name">${esc(p.full_name)}</a>` : esc(p.full_name)}</p>
+          <p class="font-semibold">${office ? `<a class="hover:underline" href="${p.resident_id ? `/residents/${p.resident_id}` : `/people?q=${encodeURIComponent(p.full_name)}`}" title="${p.resident_id ? 'Resident record and all their entries' : 'Other entries with this name'}">${esc(p.full_name)}</a>` : esc(p.full_name)}
+            ${p.resident_id_status ? `<span class="badge badge-${esc(p.resident_id_status)} ml-1 align-middle">${ID_LABELS[p.resident_id_status]}</span>` : ''}</p>
           <p class="text-sm muted">${p.masked ? 'Contact details hidden' : [p.age ? `${p.age} yrs` : '', p.sex ?? '', p.contact_no ?? ''].filter(Boolean).map(esc).join(' · ') || 'No other details'}</p>
           ${p.address ? `<p class="text-sm muted">${esc(p.address)}</p>` : ''}
         </div>
@@ -44,6 +60,9 @@ function historyHtml(history) {
 
 function statusPanelHtml(incident) {
   const next = incident.permissions.nextStatuses;
+  if (next.length && next.every((s) => s.needsVerifiedId)) {
+    return `<p class="text-sm">This case can go to <strong>${esc(next.map((s) => s.label.toLowerCase()).join(' or '))}</strong> once the complainant's ID is verified.</p>`;
+  }
   if (next.length === 0) {
     const closed = ['settled', 'endorsed_police', 'dismissed', 'cfa_issued'].includes(incident.status);
     if (incident.voided_at) return '<p class="text-sm muted">This entry was voided. It is kept on record but can no longer change.</p>';
@@ -57,7 +76,7 @@ function statusPanelHtml(incident) {
       <div class="flex flex-wrap gap-2">${next
         .map(
           (s, i) => `<label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium has-[:checked]:border-civic-600 has-[:checked]:bg-civic-50 dark:border-night-3 dark:has-[:checked]:border-civic-400 dark:has-[:checked]:bg-civic-950">
-            <input type="radio" name="status" value="${s.value}" data-needs-remarks="${s.needsRemarks}" ${i === 0 ? 'checked' : ''} class="accent-civic-700">${esc(s.label)}</label>`,
+            <input type="radio" name="status" value="${s.value}" data-needs-remarks="${s.needsRemarks}" ${s.needsVerifiedId ? 'disabled' : i === next.findIndex((x) => !x.needsVerifiedId) ? 'checked' : ''} class="accent-civic-700">${esc(s.label)}${s.needsVerifiedId ? ' <span class="text-xs muted">(needs verified ID)</span>' : ''}</label>`,
         )
         .join('')}</div>
     </fieldset>
@@ -126,12 +145,71 @@ function luponHtml(incident) {
   </section>`;
 }
 
+// ---------- Case updates for the complainants (office only) ----------
+const CHANNEL_LABELS = { email: 'Automatic email', sms: 'Automatic text', email_manual: 'Email from phone', sms_manual: 'Text from phone' };
+const NOTICE_STATUS = {
+  sent: ['badge-settled', 'Sent'],
+  queued: ['badge-scheduled', 'Sending'],
+  failed: ['badge-endorsed_police', 'Failed'],
+  skipped: ['badge-dismissed', 'Not sent'],
+  opened: ['badge-filed', 'Opened on phone'],
+};
+
+function updatesHtml(incident) {
+  const u = incident.complainant_updates;
+  if (!u || incident.voided_at) return '';
+  const onOff = (on) => (on ? '<strong class="text-emerald-700 dark:text-emerald-400">on</strong>' : '<strong>off</strong>');
+  const people = u.recipients
+    .map((r) => {
+      const sms = r.mobile && r.sms ? `<a class="btn btn-secondary btn-sm" href="sms:${esc(r.mobile)}?&body=${encodeURIComponent(r.sms)}" data-manual="sms_manual" data-resident="${r.resident_id}">Text update</a>` : '';
+      const mail = r.email && r.text ? `<a class="btn btn-secondary btn-sm" href="mailto:${esc(r.email)}?subject=${encodeURIComponent(r.subject)}&body=${encodeURIComponent(r.text)}" data-manual="email_manual" data-resident="${r.resident_id}">Email update</a>` : '';
+      return `<li class="py-2">
+        <p class="text-sm font-semibold">${esc(r.full_name)} ${r.notify_ok ? '<span class="badge badge-verified">Agreed to updates</span>' : '<span class="badge badge-unverified">No consent yet</span>'}</p>
+        <p class="text-xs muted">${[r.mobile, r.email].filter(Boolean).map(esc).join(' · ') || 'No mobile or email on record'}</p>
+        ${sms || mail ? `<div class="mt-2 flex flex-wrap gap-2">${sms}${mail}</div>` : ''}
+      </li>`;
+    })
+    .join('');
+  const history = u.history.length
+    ? `<ul class="mt-3 space-y-1.5 border-t border-slate-100 pt-3 text-xs dark:border-night-3">${u.history
+        .map((h) => {
+          const [cls, label] = NOTICE_STATUS[h.status] ?? ['badge-dismissed', h.status];
+          return `<li><span class="badge ${cls}">${label}</span> ${esc(CHANNEL_LABELS[h.channel] ?? h.channel)} to ${esc(h.recipient ?? '-')}
+            <span class="muted">· ${formatDateTime(h.created_at)}</span>${h.error ? `<div class="muted">${esc(h.error)}</div>` : ''}</li>`;
+        })
+        .join('')}</ul>`
+    : '<p class="mt-3 text-xs muted">No updates sent yet.</p>';
+  return `<section class="card no-print" aria-labelledby="upd-title">
+    <div class="card-head"><h2 class="card-title" id="upd-title">Complainant updates</h2></div>
+    <div class="card-body">
+      <p class="text-xs muted">Automatic email (Mailjet): ${onOff(u.auto.email)} · Automatic text (Twilio): ${onOff(u.auto.sms)}. Sent on each case update to complainants who agreed. Only the status is sent, never the narrative.</p>
+      <ul class="mt-2 divide-y divide-slate-100 dark:divide-night-3">${people}</ul>
+      <p class="mt-1 text-xs muted">The buttons open a ready message on your own phone or email, with today's case status.</p>
+      ${history}
+    </div>
+  </section>`;
+}
+
+function bindUpdates(incident) {
+  document.querySelectorAll('[data-manual]').forEach((link) =>
+    link.addEventListener('click', () => {
+      // The link opens the phone's Messages or email app; keep a record that it was sent from here.
+      api(`/api/incidents/${incident.id}/notifications`, { method: 'POST', body: { channel: link.dataset.manual, resident_id: Number(link.dataset.resident) } })
+        .then(() => setTimeout(load, 1500))
+        .catch((err) => toast(err.message, 'error'));
+    }),
+  );
+}
+
 function documentsHtml(incident) {
   if (!incident.permissions.canPrintDocuments || incident.voided_at) return '';
   return `<section class="card no-print" aria-labelledby="doc-title">
     <div class="card-head"><h2 class="card-title" id="doc-title">Documents</h2></div>
     <div class="card-body flex flex-col gap-2">
-      <button type="button" class="btn btn-secondary justify-start" id="certified-copy">${icon('print', 'size-4')}Certified true copy</button>
+      ${incident.id_check?.on_hold
+        ? `<button type="button" class="btn btn-secondary justify-start" disabled title="Verify the complainant's ID first">${icon('print', 'size-4')}Certified true copy</button>
+           <p class="text-xs muted">Released once the complainant's ID is verified.</p>`
+        : `<button type="button" class="btn btn-secondary justify-start" id="certified-copy">${icon('print', 'size-4')}Certified true copy</button>`}
       ${incident.status === 'cfa_issued' ? `<a class="btn btn-secondary justify-start" target="_blank" rel="noopener" href="/api/incidents/${incident.id}/cfa.pdf">${icon('doc', 'size-4')}Certificate to file action <span class="mono-ref ml-auto">${esc(incident.cfa_no)}</span></a>` : ''}
       <p class="text-xs muted">Every printed document is recorded in the audit trail.</p>
     </div>
@@ -187,6 +265,7 @@ function render(incident) {
       <p class="font-semibold">${statusBadge('voided', 'Voided')} Voided on ${formatDateTime(incident.voided_at)} by ${esc(incident.voided_by_name)}</p>
       <p class="mt-1">Reason: ${esc(incident.void_reason)}</p>
       <p class="mt-1 text-xs muted">A voided entry stays in the blotter book for the record but is left out of lists, the map and reports.</p></div>` : ''}
+    ${idHoldHtml(incident)}
     ${incident.personal_details_hidden ? '<p class="mt-4 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900 ring-1 ring-sky-200 dark:bg-sky-950/50 dark:text-sky-200 dark:ring-sky-800">Ages, addresses, contact numbers and attachments are only shown to the office and the tanod who recorded this entry (Data Privacy Act).</p>' : ''}
     <div class="mt-6 grid gap-6 lg:grid-cols-3">
       <div class="space-y-6 lg:col-span-2">
@@ -216,6 +295,7 @@ function render(incident) {
         </section>
         ${luponHtml(incident)}
         ${documentsHtml(incident)}
+        ${updatesHtml(incident)}
         <section class="card" aria-labelledby="h-title">
           <div class="card-head"><h2 class="card-title" id="h-title">History</h2></div>
           <div class="card-body">${historyHtml(incident.history)}</div>
@@ -228,6 +308,7 @@ function render(incident) {
   bindStatusForm(incident);
   bindLupon(incident);
   bindDocuments(incident);
+  bindUpdates(incident);
   bindAttachments(incident);
   if (incident.lat !== null) {
     const map = createMap(document.getElementById('detail-map'), { center: [incident.lat, incident.lng], zoom: 17 });

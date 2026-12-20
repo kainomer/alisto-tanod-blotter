@@ -51,6 +51,21 @@ export function validIncident(overrides = {}) {
   };
 }
 
+/**
+ * Record and verify the ID of every complainant still waiting on a blotter entry, the way the
+ * secretary does at the desk, so the case can move on to mediation. Returns the entry again.
+ */
+export async function verifyComplainants(office, incident) {
+  for (const w of incident.id_check.waiting) {
+    const { resident } = (await office.get(`/api/residents/${w.resident_id}`)).body;
+    const body = { ...resident, purok_id: resident.purok_id ?? 3, id_type: resident.id_type ?? 'philsys', id_number: resident.id_number ?? `1234-5678-${String(w.resident_id).padStart(4, '0')}` };
+    for (const key of Object.keys(body)) if (body[key] === null) delete body[key];
+    assert.equal((await office.put(`/api/residents/${w.resident_id}`).send(body)).status, 200);
+    assert.equal((await office.post(`/api/residents/${w.resident_id}/verification`).send({ decision: 'verified' })).status, 200);
+  }
+  return (await office.get(`/api/incidents/${incident.id}`)).body.incident;
+}
+
 /** The shift slot (date + type) that contains the current time. */
 export function currentShiftSlot(now = nowPH()) {
   const today = now.slice(0, 10);
