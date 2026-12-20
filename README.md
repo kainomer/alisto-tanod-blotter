@@ -422,7 +422,7 @@ npm test > docs/test-results.txt
 npm run test:slop              # engineered vs. AI slop comparison
 ```
 
-**203 tests, all passing** (see [`docs/test-results.txt`](docs/test-results.txt)). Add a screenshot of `npm test` from your own PC as `docs/screenshots/10-npm-test.png`.
+**205 tests, all passing** (see [`docs/test-results.txt`](docs/test-results.txt)). Add a screenshot of `npm test` from your own PC as `docs/screenshots/10-npm-test.png`.
 
 | Test file | What it covers |
 |---|---|

@@ -21,7 +21,7 @@ import { writeCertifiedCopy, writeCfa, writeSettlement, writeSummons } from '../
 import { audit } from '../services/auditService.js';
 import { AppError } from '../utils/errors.js';
 import { assertComplainantsVerified } from '../services/residentService.js';
-import { logManual } from '../services/notificationService.js';
+import { logManual, sendNow } from '../services/notificationService.js';
 
 export function list(req, res) {
   res.json(listIncidents(req.validQuery, req.user));
@@ -144,8 +144,12 @@ export function deleteAttachment(req, res) {
 }
 
 // ---- Case updates sent from the secretary's own phone (text or email) ----
-export function manualNotice(req, res) {
-  res.status(201).json(logManual(parseId(req.params.id), req.valid, req.user));
+// "Send now" (email or sms) goes out through Mailjet or Twilio; the *_manual channels only
+// record a message the secretary opened on their own phone.
+export async function manualNotice(req, res) {
+  const id = parseId(req.params.id);
+  const result = ['email', 'sms'].includes(req.valid.channel) ? await sendNow(id, req.valid, req.user) : logManual(id, req.valid, req.user);
+  res.status(201).json(result);
 }
 
 // ---- Person lookup ----
