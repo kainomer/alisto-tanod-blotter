@@ -1,5 +1,5 @@
 // Endpoint tests: /api/incidents (blotter CRUD, search, status workflow, roles)
-import { loginAs, request, setupApp, validIncident, addMinutes, nowPH } from '../test-support/harness.js';
+import { loginAs, request, setupApp, validIncident, verifyComplainants, addMinutes, nowPH } from '../test-support/harness.js';
 import { before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -8,6 +8,12 @@ let tanod;
 let otherTanod;
 let secretary;
 let captain;
+
+/** File an entry as the tanod, then the secretary verifies the complainant's ID. */
+async function fileVerified(body = validIncident()) {
+  const { incident } = (await tanod.post('/api/incidents').send(body)).body;
+  return verifyComplainants(secretary, incident);
+}
 
 before(async () => {
   app = await setupApp();
@@ -114,7 +120,7 @@ describe('PUT /api/incidents/:id (edit rules)', () => {
 
 describe('PATCH /api/incidents/:id/status (case workflow)', () => {
   test('filed -> under mediation -> settled, recorded in history', async () => {
-    const { id } = (await tanod.post('/api/incidents').send(validIncident())).body.incident;
+    const { id } = await fileVerified();
     assert.equal((await tanod.patch(`/api/incidents/${id}/status`).send({ status: 'under_mediation' })).status, 403);
     assert.equal((await secretary.patch(`/api/incidents/${id}/status`).send({ status: 'under_mediation' })).status, 200);
     const noRemarks = await secretary.patch(`/api/incidents/${id}/status`).send({ status: 'settled' });
@@ -160,7 +166,7 @@ describe('Entries are voided, never deleted', () => {
 
 describe('Lupon (Katarungang Pambarangay) workflow', () => {
   test('mediation starts a 15-day clock, Pangkat adds 15, captain extends once, then CFA', async () => {
-    const { id } = (await tanod.post('/api/incidents').send(validIncident())).body.incident;
+    const { id } = await fileVerified();
     let res = await secretary.patch(`/api/incidents/${id}/status`).send({ status: 'under_mediation' });
     assert.equal(res.body.incident.kp.stage, 'mediation');
     assert.equal(res.body.incident.kp.days_left, 15);
@@ -195,7 +201,7 @@ describe('Lupon (Katarungang Pambarangay) workflow', () => {
   });
 
   test('settling records a kasunduan; the captain can repudiate it within 10 days', async () => {
-    const { id } = (await tanod.post('/api/incidents').send(validIncident())).body.incident;
+    const { id } = await fileVerified();
     await secretary.patch(`/api/incidents/${id}/status`).send({ status: 'under_mediation' });
     let res = await secretary.patch(`/api/incidents/${id}/status`).send({ status: 'settled', remarks: 'Respondent pays P2,000 by Friday' });
     const st = res.body.incident.settlements[0];
@@ -212,7 +218,7 @@ describe('Certified copy, attachments, person lookup and privacy', () => {
   const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a5c50000000049454e44ae426082', 'hex');
 
   test('certified copy is a PDF for the office, 403 for a tanod, and is audited', async () => {
-    const { id } = (await tanod.post('/api/incidents').send(validIncident())).body.incident;
+    const { id } = await fileVerified();
     assert.equal((await tanod.get(`/api/incidents/${id}/certified-copy.pdf`)).status, 403);
     const res = await secretary.get(`/api/incidents/${id}/certified-copy.pdf`).query({ purpose: 'police report' });
     assert.equal(res.status, 200);

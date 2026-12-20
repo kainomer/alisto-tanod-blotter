@@ -19,6 +19,8 @@ import {
 } from './incidentRules.js';
 import { ROLES } from './roles.js';
 import { audit } from './auditService.js';
+import { notifyComplainants, updatesForIncident } from './notificationService.js';
+import { assertComplainantsVerified, linkParties, NEEDS_VERIFIED_ID, unverifiedComplainants } from './residentService.js';
 
 const LIST_SELECT = `
   SELECT i.id, i.blotter_no, i.category, i.title, i.incident_at, i.status, i.purok_id, i.location_detail,
@@ -123,7 +125,10 @@ export function getIncident(id, user) {
   const db = getDb();
   const showDetails = canSeePersonalDetails(incident, user);
   const parties = db
-    .prepare('SELECT * FROM incident_parties WHERE incident_id = ? ORDER BY CASE party_role WHEN \'complainant\' THEN 0 WHEN \'respondent\' THEN 1 ELSE 2 END, id')
+    .prepare(
+      `SELECT x.*, r.id_status AS resident_id_status FROM incident_parties x LEFT JOIN residents r ON r.id = x.resident_id
+       WHERE x.incident_id = ? ORDER BY CASE x.party_role WHEN 'complainant' THEN 0 WHEN 'respondent' THEN 1 ELSE 2 END, x.id`,
+    )
     .all(id)
     .map((p) => (showDetails ? p : maskParty(p)));
   const history = db
@@ -159,6 +164,10 @@ export function getIncident(id, user) {
     : [];
   const office = isOffice(user);
   const live = !incident.voided_at;
+  // Identity check: the case waits while a complainant's ID is not verified.
+  const waitingIds = unverifiedComplainants(id);
+  const idHold = live && waitingIds.length > 0;
+  const nextStatuses = live ? allowedNextStatuses(incident.status, user?.role).map((s) => ({ ...s, needsVerifiedId: idHold && NEEDS_VERIFIED_ID.includes(s.value) })) : [];
   return {
     ...withLabels(incident),
     parties,
@@ -168,13 +177,16 @@ export function getIncident(id, user) {
     attachments,
     kp: kpSummary(incident, now),
     personal_details_hidden: !showDetails,
+    // Case updates for the complainants (office only: it lists their contact details).
+    complainant_updates: office ? updatesForIncident(id) : undefined,
+    id_check: { on_hold: idHold, waiting: waitingIds.map((w) => ({ full_name: w.full_name, resident_id: w.resident_id, id_status: w.id_status ?? 'unverified' })) },
     permissions: user
       ? {
           canEdit: canEditIncident(incident, user),
           canVoid: live && canVoidIncident(user),
           canDelete: false,
-          nextStatuses: live ? allowedNextStatuses(incident.status, user.role) : [],
-          canManageHearings: live && office && incident.status === 'under_mediation',
+          nextStatuses,
+          canManageHearings: live && office && incident.status === 'under_mediation' && !idHold,
           canReferToPangkat: live && office && incident.status === 'under_mediation' && incident.kp_stage === 'mediation',
           canExtend: live && user.role === ROLES.CAPTAIN && incident.status === 'under_mediation' && incident.kp_stage === 'conciliation' && !incident.kp_extended,
           canPrintDocuments: office,
@@ -197,12 +209,12 @@ function assertReferences(data) {
   }
 }
 
-function insertParties(incidentId, parties) {
+function insertParties(incidentId, parties, user) {
   const insert = getDb().prepare(
-    `INSERT INTO incident_parties (incident_id, party_role, full_name, age, sex, address, contact_no)
-     VALUES (@incident_id, @party_role, @full_name, @age, @sex, @address, @contact_no)`,
+    `INSERT INTO incident_parties (incident_id, party_role, full_name, age, sex, address, contact_no, resident_id)
+     VALUES (@incident_id, @party_role, @full_name, @age, @sex, @address, @contact_no, @resident_id)`,
   );
-  for (const party of parties) insert.run({ ...party, incident_id: incidentId });
+  for (const party of linkParties(parties, user)) insert.run({ ...party, incident_id: incidentId });
 }
 
 /** Next sequence number for this year's blotter book. */
@@ -228,7 +240,7 @@ export function createIncident(data, user) {
       )
       .run({ ...data, blotter_no: blotterNo, recorded_by: user.id, now });
     const id = Number(info.lastInsertRowid);
-    insertParties(id, data.parties);
+    insertParties(id, data.parties, user);
     getDb()
       .prepare(
         `INSERT INTO incident_status_history (incident_id, from_status, to_status, remarks, changed_by, changed_at)
@@ -263,7 +275,7 @@ export function updateIncident(id, data, user) {
       )
       .run({ ...data, id, now: nowPH() });
     getDb().prepare('DELETE FROM incident_parties WHERE incident_id = ?').run(id);
-    insertParties(id, data.parties);
+    insertParties(id, data.parties, user);
   })();
   audit({ userId: user.id, action: 'update', entity: 'incident', entityId: id });
   return getIncident(id, user);
@@ -275,6 +287,7 @@ export function changeIncidentStatus(id, { status, remarks }, user) {
   if (existing.voided_at) throw new AppError('This blotter entry was voided and can no longer change', 409);
   const problem = checkTransition(existing.status, status, user.role, remarks ?? '');
   if (problem) throw new AppError(problem.message, problem.status);
+  if (NEEDS_VERIFIED_ID.includes(status)) assertComplainantsVerified(id, status === 'under_mediation' ? 'Mediation' : 'This step');
   const now = nowPH();
   const db = getDb();
   // Reopening a settled case = a party repudiated the settlement, allowed only within 10 days.
@@ -318,6 +331,7 @@ export function changeIncidentStatus(id, { status, remarks }, user) {
     ).run(id, existing.status, status, remarks || null, user.id, now);
   })();
   audit({ userId: user.id, action: `status:${status}`, entity: 'incident', entityId: id, details: { from: existing.status } });
+  notifyComplainants(id, `status:${status}`, {}, user);
   return getIncident(id, user);
 }
 
@@ -381,6 +395,7 @@ export function extendConciliation(id, remarks, user) {
 
 export function createHearing(id, data, user) {
   const incident = assertMediation(id, user);
+  assertComplainantsVerified(id, 'Scheduling a hearing');
   const info = getDb()
     .prepare(
       `INSERT INTO hearings (incident_id, stage, scheduled_at, venue, notes, created_by, created_at)
@@ -388,6 +403,7 @@ export function createHearing(id, data, user) {
     )
     .run(id, incident.kp_stage ?? 'mediation', data.scheduled_at, data.venue || 'Barangay Hall', data.notes ?? null, user.id, nowPH());
   audit({ userId: user.id, action: 'hearing:create', entity: 'incident', entityId: id, details: { hearing_id: info.lastInsertRowid, at: data.scheduled_at } });
+  notifyComplainants(id, 'hearing', { scheduled_at: data.scheduled_at, venue: data.venue || 'Barangay Hall' }, user);
   return getIncident(id, user);
 }
 

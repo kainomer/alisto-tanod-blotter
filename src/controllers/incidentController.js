@@ -20,6 +20,8 @@ import { addAttachment, openAttachment, removeAttachment } from '../services/att
 import { writeCertifiedCopy, writeCfa, writeSettlement, writeSummons } from '../services/caseDocuments.js';
 import { audit } from '../services/auditService.js';
 import { AppError } from '../utils/errors.js';
+import { assertComplainantsVerified } from '../services/residentService.js';
+import { logManual } from '../services/notificationService.js';
 
 export function list(req, res) {
   res.json(listIncidents(req.validQuery, req.user));
@@ -93,6 +95,8 @@ function sendPdf(req, res, kind, fileName, write) {
 export function certifiedCopy(req, res) {
   const { purpose, requested_by: requestedBy } = req.validQuery;
   getIncident(parseId(req.params.id), req.user); // 404 before any bytes are sent
+  // Like the hall: a certified copy is only released once the complainant's identity is confirmed.
+  assertComplainantsVerified(parseId(req.params.id), 'A certified copy');
   sendPdf(req, res, 'certified_copy', `certified-copy-${req.params.id}.pdf`, (id, out) => writeCertifiedCopy(id, { purpose, requestedBy }, out));
 }
 
@@ -137,6 +141,11 @@ export function attachment(req, res) {
 export function deleteAttachment(req, res) {
   removeAttachment(parseId(req.params.id), parseId(req.params.aid), req.user);
   res.status(204).end();
+}
+
+// ---- Case updates sent from the secretary's own phone (text or email) ----
+export function manualNotice(req, res) {
+  res.status(201).json(logManual(parseId(req.params.id), req.valid, req.user));
 }
 
 // ---- Person lookup ----

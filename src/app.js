@@ -78,6 +78,8 @@ export function createApp() {
   app.get('/audit', requirePageLogin('captain'), page('audit.html'));
   app.get('/account', requirePageLogin(), page('account.html'));
   app.get('/people', requirePageLogin('secretary', 'captain'), page('people.html'));
+  app.get('/residents', requirePageLogin(), page('residents.html'));
+  app.get('/residents/:id', requirePageLogin('secretary', 'captain'), page('resident.html'));
   app.get('/privacy', page('privacy.html'));
 
   // ---- Static files ----

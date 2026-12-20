@@ -70,6 +70,33 @@ export const config = {
   get psgcBaseUrl() {
     return process.env.PSGC_BASE_URL?.trim() || 'https://psgc.gitlab.io/api';
   },
+  /** Mailjet (automatic case-update emails). Leave the keys blank to turn email off. */
+  get mailjet() {
+    const apiKey = process.env.MAILJET_API_KEY?.trim() || '';
+    const secretKey = process.env.MAILJET_SECRET_KEY?.trim() || '';
+    const fromEmail = process.env.MAIL_FROM_EMAIL?.trim() || '';
+    return {
+      apiKey,
+      secretKey,
+      fromEmail,
+      fromName: process.env.MAIL_FROM_NAME?.trim() || 'Barangay Bolasi',
+      apiUrl: process.env.MAILJET_API_URL?.trim() || 'https://api.mailjet.com/v3.1/send',
+      enabled: Boolean(apiKey && secretKey && fromEmail),
+    };
+  },
+  /** Twilio (automatic case-update text messages). Leave the keys blank to turn SMS off. */
+  get twilio() {
+    const accountSid = process.env.TWILIO_ACCOUNT_SID?.trim() || '';
+    const authToken = process.env.TWILIO_AUTH_TOKEN?.trim() || '';
+    const fromNumber = process.env.TWILIO_FROM_NUMBER?.trim() || '';
+    return {
+      accountSid,
+      authToken,
+      fromNumber,
+      apiBase: process.env.TWILIO_API_URL?.trim() || 'https://api.twilio.com',
+      enabled: Boolean(accountSid && authToken && fromNumber),
+    };
+  },
   get corsOrigins() {
     return (process.env.CORS_ORIGINS || '')
       .split(',')

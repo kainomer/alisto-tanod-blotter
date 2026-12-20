@@ -31,7 +31,10 @@ export function requireJson(req, res, next) {
   // Otherwise req.is() returns false when the body is not JSON.
   const emptyBody = req.headers['content-length'] === '0';
   // File uploads send the file itself (an image or PDF) instead of JSON.
-  const fileUpload = req.method === 'POST' && /\/incidents\/\d+\/attachments$/.test(req.path) && req.is(['image/*', 'application/pdf', 'application/octet-stream']);
+  const uploadPath =
+    (req.method === 'POST' && /\/incidents\/\d+\/attachments$/.test(req.path)) ||
+    (req.method === 'PUT' && /\/residents\/\d+\/id-photo$/.test(req.path));
+  const fileUpload = uploadPath && req.is(['image/*', 'application/pdf', 'application/octet-stream']);
   if (mutating && !emptyBody && !fileUpload && req.is('application/json') === false) {
     return res.status(415).json({ error: 'Send the request body as JSON (Content-Type: application/json)' });
   }

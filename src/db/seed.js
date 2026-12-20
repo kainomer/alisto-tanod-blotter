@@ -41,8 +41,8 @@ function createRandom(seed) {
 }
 
 const TABLES_IN_DELETE_ORDER = [
-  'audit_logs', 'sessions', 'login_failures', 'attachments', 'settlements', 'hearings',
-  'patrol_entries', 'incident_status_history', 'incident_parties', 'incidents',
+  'audit_logs', 'sessions', 'login_failures', 'notifications', 'attachments', 'settlements', 'hearings',
+  'patrol_entries', 'incident_status_history', 'incident_parties', 'incidents', 'residents',
   'patrol_members', 'patrol_shifts', 'users', 'puroks',
 ];
 
@@ -355,6 +355,70 @@ export async function seedDatabase({ reset = false, anchor = nowPH(), log = cons
       ).run(inc.id, inc.action_taken ?? settleTerms, at, addMinutes(at, 10 * 1440), mainSecretary.id, at);
     }
 
+    // ---- Residents (no random numbers, so the rest of the sample data stays the same) ----
+    // Every complainant gets one resident record (same name = same person in the sample
+    // data), and respondents or witnesses with that name are linked too, so the office can
+    // track all of a person's entries. Complainants of cases that moved past "filed" were
+    // verified; some newer ones still wait for their ID to be checked.
+    const ID_SAMPLES = [
+      ['philsys', (n) => `${String(1000 + n * 37).padStart(4, '0')}-${String(5000 + n * 91).slice(-4)}-${String(2000 + n * 53).slice(-4)}-${String(7000 + n * 13).slice(-4)}`],
+      ['drivers_license', (n) => `A01-${String(10 + (n % 80)).padStart(2, '0')}-${String(100000 + n * 431).slice(-6)}`],
+      ['voters', (n) => `0155-${String(1000 + n * 29).slice(-4)}A-${String(10000 + n * 77).slice(-5)}`],
+      ['umid', (n) => `CRN-0111-${String(1000000 + n * 1789).slice(-7)}-${n % 10}`],
+      ['postal', (n) => `PRN ${String(100000000 + n * 7919).slice(-9)}`],
+      ['barangay', (n) => `BOL-${String(2020 + (n % 6))}-${String(n * 7).padStart(4, '0')}`],
+    ];
+    const complainantRows = db
+      .prepare(
+        `SELECT x.id, x.full_name, x.age, x.sex, x.address, x.contact_no, i.id AS incident_id, i.status, i.purok_id,
+                i.recorded_by, i.created_at
+         FROM incident_parties x JOIN incidents i ON i.id = x.incident_id
+         WHERE x.party_role = 'complainant' ORDER BY i.created_at, x.id`,
+      )
+      .all();
+    const insertResident = db.prepare(
+      `INSERT INTO residents (full_name, birthdate, sex, contact_no, address, purok_id, is_resident, id_type, id_number,
+         id_status, verified_by, verified_at, created_by, created_at, updated_at)
+       VALUES (@full_name, @birthdate, @sex, @contact_no, @address, @purok_id, 1, @id_type, @id_number,
+         @id_status, @verified_by, @verified_at, @created_by, @created_at, @created_at)`,
+    );
+    const residentByName = new Map();
+    for (const row of complainantRows) {
+      let resident = residentByName.get(row.full_name);
+      if (!resident) {
+        const n = residentByName.size + 1;
+        const year = Number(anchorDate.slice(0, 4)) - (row.age ?? 40);
+        const birthdate = `${year}-${String((n % 12) + 1).padStart(2, '0')}-${String((n % 28) + 1).padStart(2, '0')}`;
+        const [idType, idNumber] = ID_SAMPLES[n % ID_SAMPLES.length];
+        resident = {
+          full_name: row.full_name, birthdate, sex: row.sex, contact_no: row.contact_no, address: row.address, purok_id: row.purok_id,
+          // Every fifth newer complainant has not shown an ID yet; others wait for the office to check it.
+          id_type: n % 5 === 0 ? null : idType,
+          id_number: n % 5 === 0 ? null : idNumber(n),
+          id_status: 'unverified', verified_by: null, verified_at: null,
+          created_by: row.recorded_by, created_at: row.created_at, statuses: [],
+        };
+        residentByName.set(row.full_name, resident);
+      }
+      resident.statuses.push(row.status);
+      resident.parties = [...(resident.parties ?? []), row.id];
+    }
+    let residentNo = 0;
+    for (const r of residentByName.values()) {
+      residentNo += 1;
+      const movedOn = r.statuses.some((st) => st !== 'filed');
+      if (movedOn || (r.id_type && residentNo % 3 !== 0)) {
+        if (!r.id_type) [r.id_type, r.id_number] = [ID_SAMPLES[0][0], ID_SAMPLES[0][1](residentNo + 500)];
+        r.id_status = 'verified';
+        r.verified_by = residentNo % 4 === 0 ? captain.id : mainSecretary.id;
+        r.verified_at = minTime(addMinutes(r.created_at, 25), anchor);
+      }
+      r.id = Number(insertResident.run(r).lastInsertRowid);
+      for (const partyId of r.parties) db.prepare('UPDATE incident_parties SET resident_id = ? WHERE id = ?').run(r.id, partyId);
+    }
+    const linkByName = db.prepare("UPDATE incident_parties SET resident_id = ? WHERE party_role != 'complainant' AND full_name = ?");
+    for (const r of residentByName.values()) linkByName.run(r.id, r.full_name);
+
     // ---- Audit trail ----
     const insertAudit = db.prepare(
       'INSERT INTO audit_logs (user_id, action, entity, entity_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?)',
@@ -364,6 +428,7 @@ export async function seedDatabase({ reset = false, anchor = nowPH(), log = cons
       ...shifts.map((s) => [s.created_by, 'create', 'patrol', s.id, null, s.created_at]),
       ...users.filter((u) => u.last_login_at).map((u) => [u.id, 'login', 'user', u.id, null, u.last_login_at]),
       ...users.filter((u) => u.status === 'pending').map((u) => [u.id, 'register', 'user', u.id, null, u.created_at]),
+      ...[...residentByName.values()].filter((r) => r.verified_at).map((r) => [r.verified_by, 'resident:id_verified', 'resident', r.id, null, r.verified_at]),
     ].sort((a, b) => a[5].localeCompare(b[5]));
     for (const row of auditRows) insertAudit.run(...row);
 
@@ -373,6 +438,7 @@ export async function seedDatabase({ reset = false, anchor = nowPH(), log = cons
       usersByRole: { captain: 1, secretary: 20, tanod: plan.filter((p) => p.role === 'tanod').length },
       incidents: incidents.length,
       parties: db.prepare('SELECT COUNT(*) AS n FROM incident_parties').get().n,
+      residents: residentByName.size,
       statusHistory: db.prepare('SELECT COUNT(*) AS n FROM incident_status_history').get().n,
       patrolShifts: shifts.length,
       patrolEntries: entryCount,

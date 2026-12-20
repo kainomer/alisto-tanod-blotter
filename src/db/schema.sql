@@ -85,6 +85,34 @@ CREATE TABLE IF NOT EXISTS incidents (
   updated_at       TEXT NOT NULL DEFAULT (datetime('now', '+8 hours'))
 );
 
+-- One record per person who comes to the barangay hall, so every blotter entry of the same
+-- complainant can be tracked. Like the desk at the hall, the office checks a valid ID before
+-- the case can move on (mediation, hearings, certificates). The ID photo is optional: many
+-- barangays only look at the ID and copy its number.
+CREATE TABLE IF NOT EXISTS residents (
+  id           INTEGER PRIMARY KEY,
+  full_name    TEXT NOT NULL,
+  birthdate    TEXT,
+  sex          TEXT CHECK (sex IS NULL OR sex IN ('M', 'F')),
+  contact_no   TEXT,
+  email        TEXT,
+  notify_ok    INTEGER NOT NULL DEFAULT 0 CHECK (notify_ok IN (0, 1)),
+  address      TEXT,
+  purok_id     INTEGER REFERENCES puroks(id),
+  is_resident  INTEGER NOT NULL DEFAULT 1 CHECK (is_resident IN (0, 1)),
+  id_type      TEXT,
+  id_number    TEXT,
+  id_file      TEXT UNIQUE,
+  id_mime      TEXT,
+  id_status    TEXT NOT NULL DEFAULT 'unverified' CHECK (id_status IN ('unverified', 'verified', 'rejected')),
+  id_note      TEXT,
+  verified_by  INTEGER REFERENCES users(id),
+  verified_at  TEXT,
+  created_by   INTEGER NOT NULL REFERENCES users(id),
+  created_at   TEXT NOT NULL,
+  updated_at   TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS incident_parties (
   id           INTEGER PRIMARY KEY,
   incident_id  INTEGER NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
@@ -93,7 +121,8 @@ CREATE TABLE IF NOT EXISTS incident_parties (
   age          INTEGER CHECK (age IS NULL OR (age BETWEEN 1 AND 120)),
   sex          TEXT CHECK (sex IS NULL OR sex IN ('M', 'F')),
   address      TEXT,
-  contact_no   TEXT
+  contact_no   TEXT,
+  resident_id  INTEGER REFERENCES residents(id)
 );
 
 CREATE TABLE IF NOT EXISTS incident_status_history (
@@ -189,6 +218,24 @@ CREATE TABLE IF NOT EXISTS attachments (
   uploaded_at  TEXT NOT NULL
 );
 
+-- Case updates sent to complainants: automatic emails (Mailjet) and texts (Twilio), and the texts or emails the
+-- secretary opens on their own phone. Only the case status is sent, never the narrative.
+CREATE TABLE IF NOT EXISTS notifications (
+  id           INTEGER PRIMARY KEY,
+  incident_id  INTEGER NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,
+  resident_id  INTEGER REFERENCES residents(id),
+  channel      TEXT NOT NULL CHECK (channel IN ('email', 'sms', 'email_manual', 'sms_manual')),
+  event        TEXT NOT NULL,
+  recipient    TEXT,
+  subject      TEXT,
+  body         TEXT NOT NULL,
+  status       TEXT NOT NULL CHECK (status IN ('queued', 'sent', 'failed', 'skipped', 'opened')),
+  error        TEXT,
+  created_by   INTEGER REFERENCES users(id),
+  created_at   TEXT NOT NULL,
+  sent_at      TEXT
+);
+
 CREATE INDEX IF NOT EXISTS idx_incidents_incident_at ON incidents(incident_at);
 CREATE INDEX IF NOT EXISTS idx_incidents_purok ON incidents(purok_id);
 CREATE INDEX IF NOT EXISTS idx_incidents_status ON incidents(status);
@@ -202,3 +249,7 @@ CREATE INDEX IF NOT EXISTS idx_hearings_incident ON hearings(incident_id);
 CREATE INDEX IF NOT EXISTS idx_settlements_incident ON settlements(incident_id);
 CREATE INDEX IF NOT EXISTS idx_attachments_incident ON attachments(incident_id);
 CREATE INDEX IF NOT EXISTS idx_parties_name ON incident_parties(full_name COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS idx_parties_resident ON incident_parties(resident_id);
+CREATE INDEX IF NOT EXISTS idx_residents_name ON residents(full_name COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS idx_residents_status ON residents(id_status);
+CREATE INDEX IF NOT EXISTS idx_notifications_incident ON notifications(incident_id);

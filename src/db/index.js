@@ -123,6 +123,50 @@ function migrateIncidents(database) {
   console.log('[db] Upgraded the incidents table (Lupon, certificate and void columns).');
 }
 
+/** Older databases: incident_parties gains resident_id (the link to the residents table). */
+function migrateParties(database) {
+  const exists = database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'incident_parties'").get();
+  if (!exists) return;
+  const cols = database.prepare('PRAGMA table_info(incident_parties)').all().map((c) => c.name);
+  if (!cols.includes('resident_id')) database.exec('ALTER TABLE incident_parties ADD COLUMN resident_id INTEGER REFERENCES residents(id)');
+}
+
+/** Residents created before the email column existed. */
+function migrateResidents(database) {
+  const cols = database.prepare('PRAGMA table_info(residents)').all().map((c) => c.name);
+  if (cols.length && !cols.includes('email')) database.exec('ALTER TABLE residents ADD COLUMN email TEXT');
+  if (cols.length && !cols.includes('notify_ok')) database.exec('ALTER TABLE residents ADD COLUMN notify_ok INTEGER NOT NULL DEFAULT 0');
+}
+
+/**
+ * Complainants recorded before the residents table existed get a resident record each
+ * (same name and address = same person), with an unverified ID, so they can be tracked.
+ */
+function linkOldComplainants(database) {
+  const rows = database
+    .prepare(
+      `SELECT x.id, x.full_name, x.sex, x.address, x.contact_no, i.recorded_by, i.created_at
+       FROM incident_parties x JOIN incidents i ON i.id = x.incident_id
+       WHERE x.party_role = 'complainant' AND x.resident_id IS NULL ORDER BY x.id`,
+    )
+    .all();
+  if (!rows.length) return;
+  const insert = database.prepare(
+    `INSERT INTO residents (full_name, sex, contact_no, address, created_by, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  );
+  const link = database.prepare('UPDATE incident_parties SET resident_id = ? WHERE id = ?');
+  const seen = new Map();
+  database.transaction(() => {
+    for (const r of rows) {
+      const key = `${r.full_name.trim().replace(/\s+/g, ' ').toLowerCase()}|${(r.address ?? '').trim().toLowerCase()}`;
+      if (!seen.has(key)) seen.set(key, insert.run(r.full_name.trim(), r.sex, r.contact_no, r.address, r.recorded_by, r.created_at, r.created_at).lastInsertRowid);
+      link.run(seen.get(key), r.id);
+    }
+  })();
+  console.log(`[db] Linked ${rows.length} older complainant(s) to ${seen.size} resident record(s).`);
+}
+
 export function getDb() {
   if (db) return db;
   const file = config.dbPath;
@@ -133,7 +177,10 @@ export function getDb() {
   // Synchronous on purpose: runs once at startup, before the server accepts requests.
   const schema = fs.readFileSync(path.join(ROOT, 'src', 'db', 'schema.sql'), 'utf8');
   migrateIncidents(db);
+  migrateParties(db);
+  migrateResidents(db);
   db.exec(schema);
+  linkOldComplainants(db);
   // Cases already under mediation before the Lupon tracking existed: start their clock
   // from the day they entered mediation.
   db.exec(`UPDATE incidents SET kp_stage = 'mediation', kp_started_at = COALESCE(
