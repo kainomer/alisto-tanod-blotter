@@ -72,7 +72,8 @@ function idPanel(r) {
 // Where case updates come from: the "Complainant updates" card of each blotter entry.
 function updatesPanel(data) {
   const r = data.resident;
-  const open = data.cases.filter((c) => c.party_role === 'complainant' && !c.voided_at && ['filed', 'under_mediation'].includes(c.status));
+  // Both sides get updates: the complainant and the respondent (summoned to the same hearings).
+  const open = data.cases.filter((c) => ['complainant', 'respondent'].includes(c.party_role) && !c.voided_at && ['filed', 'under_mediation'].includes(c.status));
   const consent = r.notify_ok
     ? '<span class="badge badge-verified">Agreed to updates</span>'
     : '<span class="badge badge-unverified">No consent yet</span>';
@@ -81,13 +82,13 @@ function updatesPanel(data) {
     : '';
   let body;
   if (!open.length) {
-    body = '<p class="text-sm muted">No open case where this person is the complainant. Updates are for cases still filed or in mediation.</p>';
+    body = '<p class="text-sm muted">No open case where this person is a complainant or respondent. Updates are for cases still filed or in mediation.</p>';
   } else if (!r.email) {
     body = '<p class="text-sm">Updates are sent by email. Add their email first.</p><button type="button" class="btn btn-secondary btn-sm mt-2" data-act="edit">Add email</button>';
   } else {
     body = `<p class="text-sm">Open a case below to send an <strong>email</strong> update:</p>
       <ul class="mt-2 space-y-1.5">${open
-        .map((c) => `<li><a class="btn btn-secondary btn-sm w-full justify-between" href="/incidents/${c.incident_id}#updates"><span class="truncate">${esc(c.blotter_no)}</span><span aria-hidden="true">Send update →</span></a></li>`)
+        .map((c) => `<li><a class="btn btn-secondary btn-sm w-full justify-between" href="/incidents/${c.incident_id}#updates"><span class="truncate">${esc(c.blotter_no)} <span class="font-normal muted">· ${esc(c.party_role)}</span></span><span aria-hidden="true">Send update →</span></a></li>`)
         .join('')}</ul>`;
   }
   return `<section class="card" aria-labelledby="cu-title">
@@ -157,6 +158,7 @@ function render(data) {
       </div>
       <div class="space-y-6">
         ${updatesPanel(data)}
+        ${emailsPanel(data)}
         <section class="card" aria-labelledby="pd-title">
           <div class="card-head"><h2 class="card-title" id="pd-title">Personal details</h2></div>
           <dl class="card-body grid gap-3">
@@ -167,6 +169,36 @@ function render(data) {
         </section>
       </div>
     </div>`;
+}
+
+const EMAIL_STATUS = {
+  sent: ['badge-settled', 'Sent'],
+  queued: ['badge-scheduled', 'Sending'],
+  failed: ['badge-endorsed_police', 'Failed'],
+  skipped: ['badge-dismissed', 'Not sent'],
+  opened: ['badge-filed', 'Opened in email app'],
+};
+
+// Every email this person received, newest first.
+function emailsPanel(data) {
+  const list = data.emails ?? [];
+  const items = list.length
+    ? `<ul class="divide-y divide-slate-100 dark:divide-night-3">${list
+        .map((m) => {
+          const [cls, label] = EMAIL_STATUS[m.status] ?? ['badge-dismissed', m.status];
+          return `<li class="py-2 text-sm">
+            <div class="flex items-center justify-between gap-2"><span class="badge ${cls}">${label}</span><span class="text-xs muted">${formatDateTime(m.created_at)}</span></div>
+            <p class="mt-1 break-words">${esc(m.subject ?? '')}</p>
+            <a class="text-xs font-semibold underline" href="/incidents/${m.incident_id}#updates">${esc(m.blotter_no)}</a>${m.role_label ? ` <span class="text-xs muted">· as ${esc(m.role_label.toLowerCase())}</span>` : ''}
+            ${m.error ? `<p class="text-xs muted">${esc(m.error)}</p>` : ''}
+          </li>`;
+        })
+        .join('')}</ul>`
+    : '<p class="text-sm muted">No email sent to this person yet.</p>';
+  return `<section class="card" aria-labelledby="em-title">
+    <div class="card-head"><h2 class="card-title" id="em-title">Emails sent (${list.length})</h2>${list.length ? `<a class="text-xs font-semibold underline" href="/emails?q=${encodeURIComponent(data.resident.full_name)}">See all</a>` : ''}</div>
+    <div class="card-body pt-1">${items}</div>
+  </section>`;
 }
 
 async function load() {
@@ -235,4 +267,9 @@ view.addEventListener('change', async (e) => {
 });
 
 await initShell({ active: 'residents' });
-load();
+await load();
+// Coming from "Create a record to add their email" on a blotter entry: open Edit details.
+if (new URLSearchParams(window.location.search).get('edit') === 'email' && record) {
+  history.replaceState(null, '', window.location.pathname);
+  view.querySelector('[data-act="edit"]')?.click();
+}

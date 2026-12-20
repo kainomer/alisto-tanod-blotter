@@ -131,6 +131,14 @@ export const residentQuerySchema = {
   limit: { type: 'int', min: 1, max: 100, default: 20, label: 'Limit' },
 };
 
+export const emailQuerySchema = {
+  q: { type: 'string', max: 80, label: 'Search' },
+  status: { type: 'enum', values: ['sent', 'failed', 'skipped', 'opened', 'queued'], label: 'Status' },
+  role: { type: 'enum', values: ['complainant', 'respondent'], label: 'Role' },
+  page: { type: 'int', min: 1, default: 1, label: 'Page' },
+  limit: { type: 'int', min: 1, max: 100, default: 20, label: 'Limit' },
+};
+
 export const idDecisionSchema = {
   decision: { type: 'enum', required: true, values: ['verified', 'rejected'], label: 'Decision' },
   note: { type: 'string', max: 300, label: 'Note' },

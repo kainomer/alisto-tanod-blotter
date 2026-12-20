@@ -20,7 +20,7 @@ import { addAttachment, openAttachment, removeAttachment } from '../services/att
 import { writeCertifiedCopy, writeCfa, writeSettlement, writeSummons } from '../services/caseDocuments.js';
 import { audit } from '../services/auditService.js';
 import { AppError } from '../utils/errors.js';
-import { assertComplainantsVerified } from '../services/residentService.js';
+import { assertComplainantsVerified, residentForParty } from '../services/residentService.js';
 import { logManual, sendNow } from '../services/notificationService.js';
 
 export function list(req, res) {
@@ -143,13 +143,19 @@ export function deleteAttachment(req, res) {
   res.status(204).end();
 }
 
-// ---- Case updates sent from the secretary's own phone (text or email) ----
+// ---- Email updates to complainants and respondents ----
 // "Send email now" goes out through Mailjet; email_manual only records an email the
 // secretary opened in their own email app.
 export async function manualNotice(req, res) {
   const id = parseId(req.params.id);
   const result = req.valid.channel === 'email' ? await sendNow(id, req.valid, req.user) : logManual(id, req.valid, req.user);
   res.status(201).json(result);
+}
+
+// A respondent (or complainant) with no resident record gets one, so their email can be kept.
+export function partyResident(req, res) {
+  const result = residentForParty(parseId(req.params.id), parseId(req.params.pid), req.user);
+  res.status(result.created ? 201 : 200).json(result);
 }
 
 // ---- Person lookup ----

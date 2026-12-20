@@ -14,7 +14,7 @@ import { getDb } from '../db/index.js';
 import { audit } from './auditService.js';
 import { sniff, MAX_BYTES } from './attachmentService.js';
 import { ROLES } from './roles.js';
-import { notifyComplainants } from './notificationService.js';
+import { notifyParties, emailsForResident } from './notificationService.js';
 import { categoryLabel, statusLabel } from './incidentRules.js';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../utils/errors.js';
 import { nowPH } from '../utils/dates.js';
@@ -177,6 +177,7 @@ export function getResident(id, user) {
     resident: view(row, user),
     cases,
     counts,
+    emails: emailsForResident(id),
     on_hold: row.id_status === 'verified' ? 0 : onHold,
     permissions: { canEdit: true, canVerify: true, canUploadId: true },
   };
@@ -310,7 +311,7 @@ export function decideId(id, { decision, note }, user) {
        WHERE x.resident_id = ? AND x.party_role = 'complainant' AND i.voided_at IS NULL AND i.status IN ('filed', 'under_mediation')`,
     )
     .all(id);
-  for (const c of openCases) notifyComplainants(c.id, `id_${decision}`, { note }, user, { onlyResidentId: id });
+  for (const c of openCases) notifyParties(c.id, `id_${decision}`, { note }, user, { onlyResidentId: id });
   return view(findRow(id), user);
 }
 
@@ -356,6 +357,28 @@ export function linkParties(parties, user) {
     audit({ userId: user.id, action: 'resident:create', entity: 'resident', entityId: id, details: { from: 'blotter entry' } });
     return { ...party, resident_id: id };
   });
+}
+
+/**
+ * Give a party of a blotter entry (usually a respondent) a resident record, so their email
+ * and consent can be kept: the same name and address reuse an existing record.
+ */
+export function residentForParty(incidentId, partyId, user) {
+  const db = getDb();
+  const party = db.prepare('SELECT * FROM incident_parties WHERE id = ? AND incident_id = ?').get(partyId, incidentId);
+  if (!party) throw new NotFoundError('Party');
+  if (party.resident_id) return { id: party.resident_id, created: false };
+  if (party.party_role === 'witness') throw new ValidationError('Witnesses do not get case updates');
+  const name = party.full_name.trim().replace(/\s+/g, ' ');
+  const match = db.prepare('SELECT * FROM residents WHERE full_name = ? COLLATE NOCASE').all(name).find((r) => normalName(r.address) === normalName(party.address));
+  const now = nowPH();
+  const id = match?.id ?? db
+    .prepare('INSERT INTO residents (full_name, sex, contact_no, address, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(name, party.sex, party.contact_no, party.address, user.id, now, now).lastInsertRowid;
+  db.prepare('UPDATE incident_parties SET resident_id = ? WHERE id = ?').run(id, partyId);
+  if (!match) audit({ userId: user.id, action: 'resident:create', entity: 'resident', entityId: id, details: { from: `${party.party_role} on a blotter entry` } });
+  audit({ userId: user.id, action: 'incident:link_resident', entity: 'incident', entityId: incidentId, details: { party_id: partyId, resident_id: id } });
+  return { id: Number(id), created: !match };
 }
 
 /** Complainants of an entry whose ID is not yet verified ([] when the case may move on). */

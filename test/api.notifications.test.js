@@ -1,5 +1,5 @@
-// Case updates for complainants by email (Mailjet): consent, failures,
-// and the texts or emails the secretary sends from their own phone. Mailjet is
+// Email updates (Mailjet) to complainants and respondents: consent, failures, Send email now,
+// the respondent's own wording, and the office's list of every email. Mailjet is
 // replaced by a small local server, so no real message is ever sent by the tests.
 import { loginAs, setupApp, validIncident } from '../test-support/harness.js';
 import { after, before, beforeEach, describe, test } from 'node:test';
@@ -42,11 +42,14 @@ beforeEach(() => {
 });
 
 let counter = 0;
+const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+/** A different letters-only name part for each test person (names may not contain digits). */
+const tag = (n) => `${L[n % 26]}${L[Math.floor(n / 26) % 26]}`;
 /** A complainant with a verified ID, then a new entry for them, filed by the tanod. */
 async function caseFor({ consent = true, email = 'complainant@example.com', mobile = '09171234567' } = {}) {
   counter += 1;
   const resident = (await secretary.post('/api/residents').send({
-    full_name: `Notice Test Person ${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[counter]}`, birthdate: '1990-01-01', purok_id: 3, is_resident: true,
+    full_name: `Notice Test Person ${tag(counter)}`, birthdate: '1990-01-01', purok_id: 3, is_resident: true,
     id_type: 'philsys', id_number: `1234-0000-${String(counter).padStart(4, '0')}`, email, contact_no: mobile, notify_ok: consent,
   })).body.resident;
   await secretary.post(`/api/residents/${resident.id}/verification`).send({ decision: 'verified' });
@@ -241,5 +244,107 @@ describe('Message helpers', () => {
       assert.ok(m.text.startsWith('Magandang araw po, Ana.'), e);
     }
     assert.equal(buildMessage(incident, 'unknown'), null);
+  });
+});
+
+describe('Respondents get updates too, and the office sees every email', () => {
+  /** A case with a verified complainant and a respondent who has a record, an email and consent. */
+  async function caseWithRespondent({ consent = true } = {}) {
+    const { resident, incident } = await caseFor();
+    counter += 1;
+    const respondent = (await secretary.post('/api/residents').send({
+      full_name: `Respondent Test ${tag(counter)}`, birthdate: '1985-05-05', purok_id: 3, is_resident: true,
+      email: 'respondent@example.com', notify_ok: consent,
+    })).body.resident;
+    const withBoth = (await tanod.post('/api/incidents').send(validIncident({
+      narrative: 'SECRET NARRATIVE: the neighbour shouted at the complainant over the fence line.',
+      parties: [
+        { party_role: 'complainant', full_name: 'From record', resident_id: resident.id },
+        { party_role: 'respondent', full_name: 'From record', resident_id: respondent.id },
+        { party_role: 'witness', full_name: 'Witness Only Person', contact_no: '09170000000' },
+      ],
+    }))).body.incident;
+    await flushNotifications();
+    calls = [];
+    return { resident, respondent, incident: withBoth, first: incident };
+  }
+
+  test('moving to mediation emails both sides, the respondent with their own wording', async () => {
+    const { incident } = await caseWithRespondent();
+    await secretary.patch(`/api/incidents/${incident.id}/status`).send({ status: 'under_mediation' });
+    await flushNotifications();
+    const sent = calls.map((c) => JSON.parse(c.body).Messages[0]);
+    assert.equal(sent.length, 2, 'complainant and respondent, never the witness');
+    const toRespondent = sent.find((m) => m.To[0].Email === 'respondent@example.com');
+    assert.match(toRespondent.TextPart, /kayo ang inirereklamo \(respondent\)/);
+    assert.match(toRespondent.TextPart, /Reklamo laban sa inyo/);
+    assert.doesNotMatch(toRespondent.TextPart, /SECRET NARRATIVE|complainant@example.com|valid ID para maituloy/);
+    const history = (await secretary.get(`/api/incidents/${incident.id}`)).body.incident.complainant_updates.history;
+    assert.deepEqual(history.map((h) => h.party_role).sort(), ['complainant', 'respondent']);
+  });
+
+  test('the hearing summons warns the respondent what happens if they do not come', async () => {
+    const { incident } = await caseWithRespondent();
+    await secretary.patch(`/api/incidents/${incident.id}/status`).send({ status: 'under_mediation' });
+    await flushNotifications();
+    calls = [];
+    await secretary.post(`/api/incidents/${incident.id}/hearings`).send({ scheduled_at: '2099-02-01 10:00', venue: 'Barangay Hall' });
+    await flushNotifications();
+    const toRespondent = calls.map((c) => JSON.parse(c.body).Messages[0]).find((m) => m.To[0].Email === 'respondent@example.com');
+    assert.match(toRespondent.Subject, /Patawag sa pagdinig/);
+    assert.match(toRespondent.TextPart, /Ipinapatawag po kayo/);
+    assert.match(toRespondent.TextPart, /Certificate to File Action laban sa inyo/);
+  });
+
+  test('a respondent who did not agree gets nothing; ID notices never go to respondents', async () => {
+    const { incident } = await caseWithRespondent({ consent: false });
+    await secretary.patch(`/api/incidents/${incident.id}/status`).send({ status: 'under_mediation' });
+    await flushNotifications();
+    assert.deepEqual(calls.map((c) => JSON.parse(c.body).Messages[0].To[0].Email), ['complainant@example.com']);
+    const m = buildMessage({ blotter_no: 'BLT-1', status: 'filed' }, 'bring_id', {}, 'X', '', true, 'respondent');
+    assert.equal(m, null);
+  });
+
+  test('the secretary can email the respondent from the entry; witnesses are not listed', async () => {
+    const { respondent, incident } = await caseWithRespondent();
+    const updates = (await secretary.get(`/api/incidents/${incident.id}`)).body.incident.complainant_updates;
+    assert.deepEqual(updates.recipients.map((r) => r.party_role), ['complainant', 'respondent']);
+    const resp = updates.recipients[1];
+    assert.equal(resp.role_label, 'Respondent');
+    assert.ok(!resp.templates.some((t) => t.key === 'bring_id'), 'no ID reminder for the respondent');
+    const res = await secretary.post(`/api/incidents/${incident.id}/notifications`).send({ channel: 'email', resident_id: respondent.id });
+    assert.equal(res.status, 201);
+    assert.equal(JSON.parse(calls[0].body).Messages[0].To[0].Email, 'respondent@example.com');
+  });
+
+  test('a respondent with no record gets one on request, so their email can be added', async () => {
+    const incident = (await tanod.post('/api/incidents').send(validIncident())).body.incident;
+    const party = (await secretary.get(`/api/incidents/${incident.id}`)).body.incident.complainant_updates.recipients.find((r) => r.party_role === 'respondent');
+    assert.equal(party.resident_id, null);
+    assert.equal((await tanod.post(`/api/incidents/${incident.id}/parties/${party.party_id}/resident`)).status, 403);
+    const made = await secretary.post(`/api/incidents/${incident.id}/parties/${party.party_id}/resident`);
+    assert.equal(made.status, 201);
+    const again = await secretary.post(`/api/incidents/${incident.id}/parties/${party.party_id}/resident`);
+    assert.equal(again.status, 200);
+    assert.equal(again.body.id, made.body.id);
+    const after = (await secretary.get(`/api/incidents/${incident.id}`)).body.incident.complainant_updates.recipients.find((r) => r.party_role === 'respondent');
+    assert.equal(after.resident_id, made.body.id);
+  });
+
+  test('Emails sent lists every email with filters, for the office only; the resident page shows theirs', async () => {
+    const { respondent, incident } = await caseWithRespondent();
+    await secretary.patch(`/api/incidents/${incident.id}/status`).send({ status: 'under_mediation' });
+    await flushNotifications();
+    assert.equal((await tanod.get('/api/emails')).status, 403);
+    const all = (await secretary.get('/api/emails').query({ q: incident.blotter_no })).body;
+    assert.equal(all.data.length, 2);
+    assert.equal(all.data[0].blotter_no, incident.blotter_no);
+    const onlyRespondents = (await secretary.get('/api/emails').query({ q: incident.blotter_no, role: 'respondent' })).body;
+    assert.deepEqual(onlyRespondents.data.map((m) => m.recipient), ['respondent@example.com']);
+    assert.equal(onlyRespondents.data[0].role_label, 'Respondent');
+    assert.ok(all.counts.sent >= 2);
+    const record = (await secretary.get(`/api/residents/${respondent.id}`)).body;
+    assert.equal(record.emails[0].blotter_no, incident.blotter_no);
+    assert.equal(record.emails[0].status, 'sent');
   });
 });

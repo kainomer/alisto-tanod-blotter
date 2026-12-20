@@ -111,6 +111,7 @@ const ICONS = {
   clipboard: 'M9 3h6v3H9zM9 4.5H6V21h12V4.5h-3M9 14l2 2 4-4',
   hourglass: 'M7 3h10M7 21h10M8 3c0 5 8 6 8 9s-8 4-8 9M16 3c0 5-8 6-8 9s8 4 8 9',
   check: 'M5 12.5 10 17.5 19 7',
+  mail: 'M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zm0 1 9 6 9-6',
   idcard: 'M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4M5.5 16a3.5 3.5 0 0 1 7 0M15 9h3M15 13h3',
   police: 'M4 21v-1a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v1M12 12a4 4 0 0 0 4-4V7H8v1a4 4 0 0 0 4 4M7 7l5-3 5 3',
   chevron: 'm9 6 6 6-6 6',
@@ -159,6 +160,7 @@ function navItems(user) {
   ];
   items.push({ href: '/residents', key: 'residents', label: 'Residents and IDs', icon: 'idcard' });
   if (user.role !== 'tanod') items.push({ href: '/people', key: 'people', label: 'Person records', icon: 'search' });
+  if (user.role !== 'tanod') items.push({ href: '/emails', key: 'emails', label: 'Emails sent', icon: 'mail' });
   if (user.role === 'captain') {
     items.push({ href: '/users', key: 'users', label: 'Users and approvals', icon: 'users' });
     items.push({ href: '/audit', key: 'audit', label: 'Audit trail', icon: 'list' });
