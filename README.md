@@ -70,11 +70,13 @@ A Node.js web system that replaces the paper blotter book and patrol logbook of 
 - **Void instead of delete:** only the captain can void an entry, with a written reason. It stays on record but leaves lists, the map and reports; the office can still find it with the "Voided entries" filter.
 - **Attachments:** photos (JPG, PNG, WEBP) and PDFs up to 5 MB, 10 per entry. The real file type is checked from the file itself. Only the captain can remove one, and that is audited.
 - **Residents and IDs** (instructor's requirement): one record per person, linked to every blotter entry they appear in, so each complainant's records can be tracked. The office checks a **valid ID** in two steps (record the ID type and number, then verify it; a photo is optional). Filing is never blocked, but **mediation, hearings, settlement, the CFA and certified copies wait** until every complainant's ID is verified. Tanods only see the last 4 characters of an ID number; ID photos are office-only and every view is audited.
-- **Complainant updates by email:** each update says the **status, the date of the last change and the next step** (never the narrative):
+- **Email updates to both sides:** the **complainant** (who filed it) and the **respondent** (the person complained about, summoned to the same hearings under Katarungang Pambarangay). Each update says the **status, the date of the last change and the next step** (never the narrative or the other side's details):
   - **Automatic email** (Mailjet) on each case update, only to people who agreed. Consent is recorded with the date and who recorded it (RA 10173).
   - **Hearing reminder** the day before each hearing.
   - **Email update** button: the secretary picks a **ready-made message** (blotter update, hearing reminder, "please bring a valid ID", "please come to the barangay hall"), edits it if needed, and presses **Send email now**; an **Email sent** pop-up confirms it. Without Mailjet keys it opens their own email app instead.
-  - Every email is listed on the entry as sent, failed, not sent or opened in email app.
+  - The respondent's emails have their own wording ("reklamo laban sa inyo", a summons to the hearing and what happens if they do not come) and never an ID reminder. ID notices go to complainants only.
+  - A respondent with no resident record gets one with **Create a record to add their email** on the entry.
+  - **Emails sent** page (secretary, captain): every email with its status, searchable by name, email, blotter no. or subject, filterable by Sent / Failed / Not sent and by complainant or respondent. Each resident page also lists the emails that person received.
 - **Person records** (secretary, captain): search a name across every entry, even people without a resident record, flagging repeat respondents.
 - **Privacy (RA 10173):** a tanod sees ages, addresses, contact numbers and attachments only on entries they recorded. Privacy notice at `/privacy`, linked from the login page and the blotter form.
 - **Accounts:** server-side sessions, so logging out (or a password change, or a disabled account) ends the session at once; **My account** page to change your own password and log out other devices; lockout after 5 wrong passwords **per username** (stored in the database), so one person's mistakes on the hall Wi-Fi do not lock out everyone.
@@ -217,6 +219,8 @@ Authentication is an httpOnly, SameSite=Lax cookie (`tanod_session`) set by `POS
 | GET | `/api/incidents/:id/attachments/:aid` | Open an attachment | none | `200 image/* or application/pdf` | Office, or the tanod who recorded it |
 | DELETE | `/api/incidents/:id/attachments/:aid` | Remove an attachment (audited) | none | `204` | Captain |
 | POST | `/api/incidents/:id/notifications` | Send an email update now (`email`, through Mailjet) or record one opened in the secretary's email app (`email_manual`) | `{ channel: "email"\|"email_manual", resident_id, template?, subject?, body? }` | `201 { "id": 12, "status": "sent" }` (`502` if Mailjet refused it) | Secretary, captain |
+| POST | `/api/incidents/:id/parties/:pid/resident` | Give a complainant or respondent with no record a resident record, so their email can be kept | none | `201 { "id": 71, "created": true }` (`200` if already linked) | Secretary, captain |
+| GET | `/api/emails?q=&status=&role=&page=` | Every email sent to complainants and respondents, newest first | none | `200 { "data": [...], "counts": { "sent": 4, ... }, "pagination": {...} }` | Secretary, captain |
 | GET | `/api/incidents/people?q=name` | Person lookup across entries | none | `200 { "data": [{ "name": "...", "total": 3, "cases": [...] }] }` | Secretary, captain |
 
 ### Patrols
@@ -420,7 +424,7 @@ npm test > docs/test-results.txt
 npm run test:slop              # engineered vs. AI slop comparison
 ```
 
-**204 tests, all passing** (see [`docs/test-results.txt`](docs/test-results.txt)). Add a screenshot of `npm test` from your own PC as `docs/screenshots/10-npm-test.png`.
+**210 tests, all passing** (see [`docs/test-results.txt`](docs/test-results.txt)). Add a screenshot of `npm test` from your own PC as `docs/screenshots/10-npm-test.png`.
 
 | Test file | What it covers |
 |---|---|
@@ -434,7 +438,7 @@ npm run test:slop              # engineered vs. AI slop comparison
 | `test/api.auth.test.js` | Login (200/400/401/403), register (201/400/409, role cannot be self-assigned), logout ends the session on the server, change password, lockout after 5 wrong passwords, disabled accounts, forged cookie |
 | `test/api.incidents.test.js` | Search and filters, 404/400 ids, create 201, validation 400, 415, edit 200/403, status workflow, void instead of delete (405 on DELETE, captain only, reason required), Lupon hearings, settlement and repudiation, certified copy PDF, attachments (real image vs. fake file), privacy masking for tanods, person lookup |
 | `test/api.residents.test.js` | Resident records, duplicate check (409), masked ID numbers for tanods, ID photo (real image vs. fake file), verify/reject rules, case on hold until the ID is verified, picker on the blotter form |
-| `test/api.notifications.test.js` | Email through a **fake local Mailjet server**: only to people who agreed, never the narrative, failures logged without undoing the update, ready-made blotter update, Send email now, consent date, hearing reminder sent once |
+| `test/api.notifications.test.js` | Email through a **fake local Mailjet server**: only to people who agreed, never the narrative, failures logged without undoing the update, ready-made blotter update, Send email now, consent date, hearing reminder sent once, respondents with their own wording and no ID notices, a record for a respondent, the Emails sent list (office only) |
 | `test/api.patrols.test.js` | Scheduling 201/400/403/409, full lifecycle, entry time rule, delete permissions |
 | `test/api.users-reports.test.js` | Captain-only users API, 1 captain and 20+ secretaries and tanods, reports JSON/CSV/PDF, mocked geo search 200 and 502, helmet headers |
 | `test/api.fetch.test.js` | Starts the app on a free port and calls it with the built-in `fetch` (200, 400, 404) |

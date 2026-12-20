@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Barangay Bolasi, San Fabian, Pangasinan: tanod incident blotter and patrol log.">
+  <title>Emails sent · ALISTO Bolasi</title>
+  <link rel="icon" href="/img/alisto/favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="/img/alisto/app-icon.png">
+  <link rel="stylesheet" href="/vendor/fonts/wght.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/theme.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <div class="app-shell min-h-dvh lg:pl-64">
+    <aside id="sidebar" class="no-print fixed inset-y-0 left-0 z-40 w-64 -translate-x-full overflow-y-auto bg-civic-900 transition-transform duration-200 lg:translate-x-0" aria-label="Sidebar"></aside>
+    <div id="nav-backdrop" class="fixed inset-0 z-30 bg-slate-950/50 lg:hidden" hidden></div>
+    <header id="topbar" class="no-print sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-slate-200 bg-paper/90 px-4 backdrop-blur lg:hidden dark:border-night-3 dark:bg-night/90"></header>
+    <main id="main" class="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8" tabindex="-1">
+      <div class="min-w-0 max-w-3xl">
+        <p class="eyebrow">Email updates</p>
+        <h1 class="page-title">Emails sent</h1>
+        <p class="page-sub">Every blotter update emailed to complainants and respondents, newest first. Open a row to see the blotter entry.</p>
+      </div>
+      <div id="status-tabs" class="mt-6 flex flex-wrap gap-2" role="group" aria-label="Filter by status"></div>
+      <form id="filters" class="card card-body mt-4 grid gap-3 sm:grid-cols-3" role="search" aria-label="Search emails">
+        <div class="sm:col-span-2"><label class="label" for="e-q">Search</label><input class="input" id="e-q" name="q" type="search" placeholder="Name, email, blotter no. or subject" autocomplete="off" maxlength="80"></div>
+        <div><label class="label" for="e-role">Sent to</label><select class="input" id="e-role" name="role"><option value="">Both sides</option><option value="complainant">Complainants</option><option value="respondent">Respondents</option></select></div>
+        <input type="hidden" name="status">
+      </form>
+      <section class="card mt-6 overflow-hidden" aria-live="polite">
+        <div id="results"></div>
+        <div id="pager" class="border-t border-slate-200 px-4 py-3 dark:border-night-3"></div>
+      </section>
+      <p class="mt-3 text-xs muted">Only the case status is ever emailed, never the narrative or the other side's details (Data Privacy Act, RA 10173).</p>
+    </main>
+  </div>
+  <script type="module" src="/js/pages/emails.js"></script>
+</body>
+</html>

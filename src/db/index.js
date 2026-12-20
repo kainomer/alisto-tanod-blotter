@@ -140,6 +140,12 @@ function migrateResidents(database) {
   if (cols.length && !cols.includes('consent_by')) database.exec('ALTER TABLE residents ADD COLUMN consent_by INTEGER REFERENCES users(id)');
   const hearingCols = database.prepare('PRAGMA table_info(hearings)').all().map((c) => c.name);
   if (hearingCols.length && !hearingCols.includes('reminder_sent_at')) database.exec('ALTER TABLE hearings ADD COLUMN reminder_sent_at TEXT');
+  const noticeCols = database.prepare('PRAGMA table_info(notifications)').all().map((c) => c.name);
+  if (noticeCols.length && !noticeCols.includes('party_role')) {
+    database.exec('ALTER TABLE notifications ADD COLUMN party_role TEXT');
+    // Before respondents could get emails, every update went to a complainant.
+    database.exec("UPDATE notifications SET party_role = 'complainant' WHERE resident_id IS NOT NULL");
+  }
 }
 
 /**

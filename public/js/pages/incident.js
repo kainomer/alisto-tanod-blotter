@@ -145,7 +145,7 @@ function luponHtml(incident) {
   </section>`;
 }
 
-// ---------- Case updates for the complainants by email (office only) ----------
+// ---------- Email updates to both sides: complainants and respondents (office only) ----------
 const CHANNEL_LABELS = { email: 'Email', email_manual: 'Email from own app', sms: 'Text', sms_manual: 'Text' };
 const NOTICE_STATUS = {
   sent: ['badge-settled', 'Sent'],
@@ -158,36 +158,52 @@ const NOTICE_STATUS = {
 function updatesHtml(incident) {
   const u = incident.complainant_updates;
   if (!u || incident.voided_at) return '';
-  const people = u.recipients
-    .map((r) => {
-      const action = r.email && r.templates?.length
-        ? `<button type="button" class="btn btn-primary btn-sm mt-2" data-compose data-resident="${r.resident_id}">Email update</button>`
-        : `<p class="mt-1 text-xs">No email on record. ${r.resident_id ? `<a class="font-semibold underline" href="/residents/${r.resident_id}">Add their email</a>` : ''}</p>`;
-      return `<li class="py-2">
-        <p class="text-sm font-semibold">${esc(r.full_name)} ${r.notify_ok ? '<span class="badge badge-verified">Agreed to updates</span>' : '<span class="badge badge-unverified">No consent yet</span>'}</p>
-        ${r.email ? `<p class="text-xs muted">${esc(r.email)}</p>` : ''}
-        ${action}
-      </li>`;
-    })
-    .join('');
+  const person = (r) => {
+    let action;
+    if (r.email && r.templates?.length) {
+      action = `<button type="button" class="btn btn-primary btn-sm mt-2" data-compose data-party="${r.party_id}">Email update</button>`;
+    } else if (r.resident_id) {
+      action = `<p class="mt-1 text-xs">No email on record. <a class="font-semibold underline" href="/residents/${r.resident_id}">Add their email</a></p>`;
+    } else {
+      action = `<p class="mt-1 text-xs">No resident record yet, so no email. <button type="button" class="font-semibold underline" data-make-resident="${r.party_id}">Create a record to add their email</button></p>`;
+    }
+    const consent = r.resident_id
+      ? r.notify_ok ? '<span class="badge badge-verified">Agreed to updates</span>' : '<span class="badge badge-unverified">No consent yet</span>'
+      : '';
+    return `<li class="py-2">
+      <p class="text-sm font-semibold">${esc(r.full_name)} ${consent}</p>
+      ${r.email ? `<p class="text-xs muted">${esc(r.email)}</p>` : ''}
+      ${action}
+    </li>`;
+  };
+  const group = (role, title, hint) => {
+    const list = u.recipients.filter((r) => r.party_role === role);
+    if (!list.length) return '';
+    return `<div class="mt-3">
+      <h3 class="text-xs font-semibold uppercase tracking-wide muted">${title} <span class="font-normal normal-case">· ${hint}</span></h3>
+      <ul class="divide-y divide-slate-100 dark:divide-night-3">${list.map(person).join('')}</ul>
+    </div>`;
+  };
+  const people = group('complainant', 'Complainant', 'filed the complaint') + group('respondent', 'Respondent', 'the complaint is against them');
   const history = u.history.length
     ? `<ul class="mt-2 space-y-1.5 text-xs">${u.history
         .map((h) => {
           const [cls, label] = NOTICE_STATUS[h.status] ?? ['badge-dismissed', h.status];
-          return `<li><span class="badge ${cls}">${label}</span> ${esc(CHANNEL_LABELS[h.channel] ?? h.channel)} to ${esc(h.recipient ?? '-')}
+          const who = h.person_name ? `${esc(h.person_name)}${h.party_role ? ` <span class="muted">(${h.party_role})</span>` : ''}` : esc(h.recipient ?? '-');
+          return `<li><span class="badge ${cls}">${label}</span> ${esc(CHANNEL_LABELS[h.channel] ?? h.channel)} to ${who}
             <span class="muted">· ${formatDateTime(h.created_at)}</span>${h.error ? `<div class="muted">${esc(h.error)}</div>` : ''}</li>`;
         })
         .join('')}</ul>`
     : '<p class="mt-1 text-xs muted">Nothing yet.</p>';
   return `<section class="card no-print scroll-mt-20" id="updates" aria-labelledby="upd-title">
-    <div class="card-head"><h2 class="card-title" id="upd-title">Complainant updates</h2></div>
+    <div class="card-head"><h2 class="card-title" id="upd-title">Email updates</h2><a class="text-xs font-semibold underline" href="/emails?q=${encodeURIComponent(incident.blotter_no)}">All emails</a></div>
     <div class="card-body">
-      <p class="text-sm">Email the complainant a blotter update: the status, the date and the next step, ready to send. You can edit it first.</p>
-      <ul class="mt-1 divide-y divide-slate-100 dark:divide-night-3">${people}</ul>
+      <p class="text-sm">Email both sides a blotter update: the status, the date and the next step, ready to send. You can edit it first.</p>
+      ${people || '<p class="mt-2 text-sm muted">No complainant or respondent on this entry.</p>'}
       <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide muted">Sent so far</h3>
       ${history}
       <p class="mt-4 border-t border-slate-100 pt-3 text-xs muted dark:border-night-3">${u.auto.email
-        ? '<strong class="text-emerald-700 dark:text-emerald-400">Automatic email is on.</strong> An update also goes out by itself on each case change to complainants who agreed.'
+        ? '<strong class="text-emerald-700 dark:text-emerald-400">Automatic email is on.</strong> An update also goes out by itself on each case change to everyone here who agreed.'
         : '<strong>Automatic email is off</strong> (no Mailjet keys). The button opens your own email app instead.'} Only the status is sent, never the narrative.</p>
     </div>
   </section>`;
@@ -205,7 +221,7 @@ function composeDialog(incident, person) {
   dialog.className = 'modal';
   dialog.innerHTML = `
     <form method="dialog" class="p-5" novalidate>
-      <h2 class="text-lg font-semibold">Email update to ${esc(person.full_name)}</h2>
+      <h2 class="text-lg font-semibold">Email update to ${esc(person.full_name)} <span class="badge ${person.party_role === 'respondent' ? 'badge-endorsed_police' : 'badge-filed'} align-middle">${esc(person.role_label ?? '')}</span></h2>
       <p class="mt-1 text-sm muted">To: <span class="font-mono">${esc(to)}</span></p>
       <div class="mt-4 space-y-4">
         <div><label class="label" for="cmp-template">Ready-made message</label>
@@ -309,7 +325,7 @@ function sentDialog(person, subject) {
         <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>
       </div>
       <h2 class="mt-3 text-lg font-semibold">Email sent</h2>
-      <p class="mt-1 text-sm">The blotter update was sent to <strong>${esc(person.full_name)}</strong>.</p>
+      <p class="mt-1 text-sm">The blotter update was sent to <strong>${esc(person.full_name)}</strong>${person.role_label ? ` (${esc(person.role_label.toLowerCase())})` : ''}.</p>
       <p class="mt-1 text-sm muted break-all">${esc(person.email)}</p>
       ${subject ? `<p class="mt-3 rounded-lg bg-slate-50 p-2 text-xs muted dark:bg-night-2">${esc(subject)}</p>` : ''}
       <p class="mt-3 text-xs muted">If they don't see it, ask them to check their Spam or Junk folder.</p>
@@ -323,8 +339,19 @@ function sentDialog(person, subject) {
 function bindUpdates(incident) {
   document.querySelectorAll('[data-compose]').forEach((button) =>
     button.addEventListener('click', () => {
-      const person = incident.complainant_updates.recipients.find((r) => r.resident_id === Number(button.dataset.resident));
+      const person = incident.complainant_updates.recipients.find((r) => r.party_id === Number(button.dataset.party));
       if (person) composeDialog(incident, person);
+    }),
+  );
+  // A respondent usually has no resident record: make one, then add their email there.
+  document.querySelectorAll('[data-make-resident]').forEach((button) =>
+    button.addEventListener('click', async () => {
+      try {
+        const res = await withBusy(button, 'Creating…', () => api(`/api/incidents/${incident.id}/parties/${button.dataset.makeResident}/resident`, { method: 'POST' }));
+        window.location.href = `/residents/${res.id}?edit=email`;
+      } catch (err) {
+        toast(err.message, 'error');
+      }
     }),
   );
 }

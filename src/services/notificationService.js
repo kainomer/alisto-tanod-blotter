@@ -1,5 +1,7 @@
-// Case updates for complainants by email (Mailjet) each time their case moves (mediation,
-// hearing, settlement, certificate, ID check).
+// Case updates by email (Mailjet) to both sides of a blotter entry each time the case moves
+// (mediation, hearing, settlement, certificate): the complainant, who filed it, and the
+// respondent, who is summoned to the same hearings (Katarungang Pambarangay). ID check
+// notices go to complainants only.
 //
 //   - Mailjet is optional. Without its keys nothing is sent and the update is logged as
 //     "skipped", so the secretary can still email it from their own email app.
@@ -39,6 +41,19 @@ const STATUS_INFO = {
   dismissed: { label: 'Isinara (Dismissed)', next: 'Pumunta po sa barangay hall kung may tanong kayo.' },
 };
 
+/** The same steps as the respondent (the person complained about) sees them. */
+const RESPONDENT_NEXT = {
+  filed: 'Ipapatawag po kayo ng barangay para sa mediation. Hintayin po ang summons.',
+  under_mediation: 'Dumalo po sa itinakdang pagdinig sa barangay hall para maayos ang reklamo.',
+  settled: 'Sundin po ang napagkasunduan. May 10 araw ang bawat panig para tumutol kung may pandaraya, karahasan o pananakot.',
+  cfa_issued: 'Maaari nang magsampa ng kaso sa korte o sa piskal ang nagreklamo.',
+  endorsed_police: 'Maaaring makipag-ugnayan po sa inyo ang PNP.',
+  dismissed: 'Pumunta po sa barangay hall kung may tanong kayo.',
+};
+
+export const ROLE_LABELS = { complainant: 'Complainant', respondent: 'Respondent' };
+const ID_EVENTS = ['id_verified', 'id_rejected', 'bring_id'];
+
 const dateOnly = (value) => (value ? readableDateTime(value).split(', ').slice(0, 2).join(', ') : '');
 
 /**
@@ -46,8 +61,10 @@ const dateOnly = (value) => (value ? readableDateTime(value).split(', ').slice(0
  * change and the next step. Returns { subject, text }, or null for an unknown event.
  *   from       the secretary's name when they send it; without it the message says it is automatic
  *   idPending  the complainant's ID is not yet verified (adds a reminder to bring one)
+ *   role       'complainant' (filed the complaint) or 'respondent' (the complaint is against them)
  */
-export function buildMessage(incident, event, extra = {}, name = '', from = '', idPending = false) {
+export function buildMessage(incident, event, extra = {}, name = '', from = '', idPending = false, role = 'complainant') {
+  if (role === 'respondent') return respondentMessage(incident, event, extra, name, from);
   const no = incident.blotter_no;
   const status = STATUS_INFO[incident.status] ?? { label: incident.status ?? '', next: '' };
   const when = readableDateTime(extra.scheduled_at);
@@ -73,7 +90,7 @@ export function buildMessage(incident, event, extra = {}, name = '', from = '', 
   } else {
     return null;
   }
-  const idNote = idPending && !['id_verified', 'id_rejected', 'bring_id'].includes(event)
+  const idNote = idPending && !ID_EVENTS.includes(event)
     ? 'Paalala: hindi pa po na-verify ang inyong valid ID. Dalhin po ito sa barangay hall para maituloy ang inyong reklamo.'
     : '';
   const greeting = name ? `Magandang araw po, ${name}.` : 'Magandang araw po.';
@@ -84,13 +101,58 @@ export function buildMessage(incident, event, extra = {}, name = '', from = '', 
     incident.last_update ? `Huling update: ${dateOnly(incident.last_update)}` : '',
     next ? `Susunod na hakbang: ${next}` : '',
   ].filter(Boolean).join('\n');
-  const signature = from
-    ? `Lubos na gumagalang,\n${from}\nBarangay ${BARANGAY.name}, ${BARANGAY.municipality}, ${BARANGAY.province}`
-    : `Barangay ${BARANGAY.name}, ${BARANGAY.municipality}, ${BARANGAY.province}\nAwtomatikong mensahe ito. Para sa mga tanong, pumunta po sa barangay hall.`;
+  const signature = signatureFor(from);
   const subjectStart = event === 'hearing_reminder' ? 'Paalala sa pagdinig' : event === 'hearing' ? 'Petsa ng pagdinig' : 'Update sa inyong blotter';
   return {
     subject: `${subjectStart} ${no} - Status: ${status.label}`,
     text: [greeting, headline, details, idNote, signature].filter(Boolean).join('\n\n'),
+  };
+}
+
+function signatureFor(from) {
+  return from
+    ? `Lubos na gumagalang,\n${from}\nBarangay ${BARANGAY.name}, ${BARANGAY.municipality}, ${BARANGAY.province}`
+    : `Barangay ${BARANGAY.name}, ${BARANGAY.municipality}, ${BARANGAY.province}\nAwtomatikong mensahe ito. Para sa mga tanong, pumunta po sa barangay hall.`;
+}
+
+/**
+ * The respondent's version: the same facts, worded for the person the complaint is about.
+ * Never the complainant's contact details or the narrative. No ID notices.
+ */
+function respondentMessage(incident, event, extra, name, from) {
+  const no = incident.blotter_no;
+  const status = STATUS_INFO[incident.status] ?? { label: incident.status ?? '', next: '' };
+  const when = readableDateTime(extra.scheduled_at);
+  const venue = extra.venue || 'Barangay Hall';
+  const absent = 'Dumating po nang maaga at dalhin ang valid ID. Kung hindi kayo dadalo nang walang sapat na dahilan, maaaring maglabas ang barangay ng Certificate to File Action laban sa inyo.';
+  let headline;
+  let next = '';
+  if (event.startsWith('status:')) {
+    if (!STATUS_INFO[event.slice(7)]) return null;
+    headline = `Narito po ang pinakabagong update sa blotter sa Barangay ${BARANGAY.name} kung saan kayo ang inirereklamo (respondent).`;
+    next = RESPONDENT_NEXT[event.slice(7)] ?? '';
+  } else if (event === 'hearing') {
+    headline = `Ipinapatawag po kayo sa pagdinig ng reklamo laban sa inyo: ${when}, sa ${venue}.`;
+    next = absent;
+  } else if (event === 'hearing_reminder') {
+    headline = `Paalala po: bukas na ang pagdinig ng reklamo laban sa inyo, ${when}, sa ${venue}.`;
+    next = absent;
+  } else if (event === 'visit_office') {
+    headline = 'Pakipunta po sa barangay hall tungkol sa reklamong naitala laban sa inyo, Lunes hanggang Biyernes, 8:00 AM hanggang 5:00 PM. Dalhin po ang blotter number na ito.';
+  } else {
+    return null;
+  }
+  const details = [
+    `Blotter no.: ${no}`,
+    incident.title ? `Reklamo laban sa inyo: ${incident.title}` : '',
+    `Status: ${status.label}`,
+    incident.last_update ? `Huling update: ${dateOnly(incident.last_update)}` : '',
+    next ? `Susunod na hakbang: ${next}` : '',
+  ].filter(Boolean).join('\n');
+  const subjectStart = event === 'hearing_reminder' ? 'Paalala sa pagdinig' : event === 'hearing' ? 'Patawag sa pagdinig' : 'Update sa blotter';
+  return {
+    subject: `${subjectStart} ${no} - Status: ${status.label}`,
+    text: [name ? `Magandang araw po, ${name}.` : 'Magandang araw po.', headline, details, signatureFor(from)].join('\n\n'),
   };
 }
 
@@ -106,20 +168,26 @@ function findIncident(id) {
   return incident;
 }
 
-/** Complainants of an entry with where to reach them (the email on their resident record). */
-export function complainantContacts(incidentId, onlyResidentId = null) {
+/**
+ * The people of an entry who can get updates, with where to reach them (the email on their
+ * resident record): complainants first, then respondents. Witnesses never get updates.
+ */
+export function partyContacts(incidentId, { residentId = null, roles = ['complainant', 'respondent'] } = {}) {
+  const params = { incident: incidentId, resident: residentId };
+  const placeholders = roles.map((_, n) => `@role${n}`).join(', ');
+  roles.forEach((r, n) => { params[`role${n}`] = r; });
   return getDb()
     .prepare(
-      `SELECT x.full_name, x.resident_id, r.email, COALESCE(r.contact_no, x.contact_no) AS contact_no, COALESCE(r.notify_ok, 0) AS notify_ok,
-              COALESCE(r.id_status, 'unverified') AS id_status
+      `SELECT x.id AS party_id, x.party_role, x.full_name, x.resident_id, r.email, COALESCE(r.contact_no, x.contact_no) AS contact_no,
+              COALESCE(r.notify_ok, 0) AS notify_ok, COALESCE(r.id_status, 'unverified') AS id_status
        FROM incident_parties x LEFT JOIN residents r ON r.id = x.resident_id
-       WHERE x.incident_id = ? AND x.party_role = 'complainant' ${onlyResidentId ? 'AND x.resident_id = ?' : ''}
-       ORDER BY x.id`,
+       WHERE x.incident_id = @incident AND x.party_role IN (${placeholders}) ${residentId ? 'AND x.resident_id = @resident' : ''}
+       ORDER BY CASE x.party_role WHEN 'complainant' THEN 0 ELSE 1 END, x.id`,
     )
-    .all(...(onlyResidentId ? [incidentId, onlyResidentId] : [incidentId]));
+    .all(params);
 }
 
-// ---------- The two outside services (HTTPS, so they work on Render's free plan) ----------
+// ---------- Mailjet (HTTPS, so it works on Render's free plan) ----------
 async function postJson(url, body, auth) {
   const res = await fetch(url, {
     method: 'POST',
@@ -151,10 +219,10 @@ export async function sendEmail({ to, name, subject, text }) {
 function insertRow(row) {
   return getDb()
     .prepare(
-      `INSERT INTO notifications (incident_id, resident_id, channel, event, recipient, subject, body, status, error, created_by, created_at, sent_at)
-       VALUES (@incident_id, @resident_id, @channel, @event, @recipient, @subject, @body, @status, @error, @created_by, @created_at, @sent_at)`,
+      `INSERT INTO notifications (incident_id, resident_id, party_role, channel, event, recipient, subject, body, status, error, created_by, created_at, sent_at)
+       VALUES (@incident_id, @resident_id, @party_role, @channel, @event, @recipient, @subject, @body, @status, @error, @created_by, @created_at, @sent_at)`,
     )
-    .run({ error: null, sent_at: null, subject: null, ...row }).lastInsertRowid;
+    .run({ error: null, sent_at: null, subject: null, party_role: null, ...row }).lastInsertRowid;
 }
 
 function finish(id, status, error = null) {
@@ -176,6 +244,14 @@ function queue(id, send) {
   pending.add(job);
 }
 
+/** A complainant or respondent of the entry who has an email on record. */
+function findRecipient(incidentId, residentId) {
+  const person = partyContacts(incidentId, { residentId })[0];
+  if (!person) throw new ValidationError('That person is not a complainant or respondent on this entry', [{ field: 'resident_id', message: 'Not a complainant or respondent here' }]);
+  if (!person.email) throw new ValidationError(`No email on record for ${person.full_name}`);
+  return person;
+}
+
 /**
  * The secretary presses "Send email now": the system sends the (possibly edited) message
  * through Mailjet and waits for the answer, so the screen can say sent or failed.
@@ -185,15 +261,13 @@ export async function sendNow(incidentId, { channel, resident_id: residentId, te
   if (incident.voided_at) throw new AppError('This blotter entry was voided', 409);
   const on = deliveryStatus();
   if (!on.email) throw new AppError('Automatic email is off: the Mailjet keys are not set on the server', 409);
-  const person = complainantContacts(incidentId, residentId)[0];
-  if (!person) throw new ValidationError('That person is not a complainant on this entry', [{ field: 'resident_id', message: 'Not a complainant here' }]);
+  const person = findRecipient(incidentId, residentId);
   const recipient = person.email;
-  if (!recipient) throw new ValidationError('No email on record for this complainant');
   const ready = templatesFor(incident, person, currentUpdate(incidentId), user.full_name);
   const chosen = ready.find((t) => t.key === template) ?? ready[0];
   const message = { subject: subject || chosen.subject, text: body || chosen.text };
   const id = insertRow({
-    incident_id: incidentId, resident_id: residentId, channel, event: chosen.key, recipient,
+    incident_id: incidentId, resident_id: residentId, party_role: person.party_role, channel, event: chosen.key, recipient,
     subject: message.subject, body: message.text, status: 'queued', created_by: user.id, created_at: nowPH(),
   });
   audit({ userId: user.id, action: `notify:${channel}`, entity: 'incident', entityId: incidentId, details: { resident_id: residentId } });
@@ -209,7 +283,7 @@ export async function sendNow(incidentId, { channel, resident_id: residentId, te
 
 // ---------- Hearing reminders ----------
 /**
- * The day before each hearing, remind the complainants (who agreed) by email and text.
+ * The day before each hearing, remind both sides (those who agreed) by email.
  * Hearings scheduled less than a day ahead are skipped: the scheduling notice was enough.
  * Returns how many hearings were handled.
  */
@@ -226,7 +300,7 @@ export function sendDueReminders(now = nowPH()) {
   const mark = db.prepare('UPDATE hearings SET reminder_sent_at = ? WHERE id = ?');
   for (const h of due) {
     mark.run(now, h.id);
-    notifyComplainants(h.incident_id, 'hearing_reminder', { scheduled_at: h.scheduled_at, venue: h.venue });
+    notifyParties(h.incident_id, 'hearing_reminder', { scheduled_at: h.scheduled_at, venue: h.venue });
   }
   return due.length;
 }
@@ -245,24 +319,25 @@ export function scheduleHearingReminders() {
   setInterval(run, 15 * 60 * 1000).unref();
 }
 
-/** Wait for every email and text still being sent (tests, and a clean shutdown). */
+/** Wait for every email still being sent (tests, and a clean shutdown). */
 export const flushNotifications = () => Promise.allSettled([...pending]);
 
 /**
- * Tell the complainants of an entry about an update, by email and text. Never throws:
- * a notice that cannot be sent must not undo the case update that caused it.
+ * Email both sides of an entry about an update (ID notices: complainants only). Never
+ * throws: a notice that cannot be sent must not undo the case update that caused it.
  */
-export function notifyComplainants(incidentId, event, extra = {}, user = null, { onlyResidentId = null } = {}) {
+export function notifyParties(incidentId, event, extra = {}, user = null, { onlyResidentId = null } = {}) {
   try {
     const incident = findIncident(incidentId);
     if (incident.voided_at) return;
     const on = deliveryStatus();
     const now = nowPH();
     // Only people who agreed to receive updates (consent, RA 10173) are sent anything.
-    for (const person of complainantContacts(incidentId, onlyResidentId).filter((p) => p.notify_ok)) {
-      const msg = buildMessage(incident, event, extra, person.full_name, '', person.id_status !== 'verified');
-      if (!msg) return;
-      const base = { incident_id: incidentId, resident_id: person.resident_id, event, created_by: user?.id ?? null, created_at: now };
+    const roles = ID_EVENTS.includes(event) ? ['complainant'] : ['complainant', 'respondent'];
+    for (const person of partyContacts(incidentId, { residentId: onlyResidentId, roles }).filter((p) => p.notify_ok)) {
+      const msg = buildMessage(incident, event, extra, person.full_name, '', person.id_status !== 'verified', person.party_role);
+      if (!msg) continue;
+      const base = { incident_id: incidentId, resident_id: person.resident_id, party_role: person.party_role, event, created_by: user?.id ?? null, created_at: now };
       if (person.email) {
         const id = insertRow({ ...base, channel: 'email', recipient: person.email, subject: msg.subject, body: msg.text, status: on.email ? 'queued' : 'skipped', error: on.email ? null : 'Automatic email is off (Mailjet keys are not set)' });
         if (on.email) queue(id, () => sendEmail({ to: person.email, name: person.full_name, subject: msg.subject, text: msg.text }));
@@ -273,7 +348,7 @@ export function notifyComplainants(incidentId, event, extra = {}, user = null, {
   }
 }
 
-/** The update that fits the case right now, for the secretary's "Text" and "Email" buttons. */
+/** The update that fits the case right now, for the secretary's "Email update" button. */
 export function currentUpdate(incidentId) {
   const incident = findIncident(incidentId);
   const hearing = incident.status === 'under_mediation'
@@ -298,12 +373,14 @@ const STATUS_TEMPLATE_LABEL = {
  * case. The first one is the update that fits the case right now.
  */
 export function templatesFor(incident, person, current, from = '') {
-  const list = [{ key: current.event, label: `Blotter update: ${STATUS_TEMPLATE_LABEL[current.event] ?? 'current status'}`, extra: current.extra }];
+  const role = person.party_role ?? 'complainant';
+  const first = role === 'respondent' && current.event === 'hearing' ? 'Summons to the hearing' : STATUS_TEMPLATE_LABEL[current.event] ?? 'current status';
+  const list = [{ key: current.event, label: `Blotter update: ${first}`, extra: current.extra }];
   if (current.event === 'hearing') list.push({ key: 'hearing_reminder', label: 'Hearing reminder (the day before)', extra: current.extra });
-  if (person.id_status !== 'verified') list.push({ key: 'bring_id', label: 'Please bring a valid ID', extra: {} });
+  if (role === 'complainant' && person.id_status !== 'verified') list.push({ key: 'bring_id', label: 'Please bring a valid ID', extra: {} });
   list.push({ key: 'visit_office', label: 'Please come to the barangay hall', extra: {} });
   const idPending = person.id_status !== 'verified';
-  return list.map(({ key, label, extra }) => ({ key, label, ...buildMessage(incident, key, extra, person.full_name, from, idPending) }));
+  return list.map(({ key, label, extra }) => ({ key, label, ...buildMessage(incident, key, extra, person.full_name, from, idPending, role) }));
 }
 
 /** Everything the office needs on the blotter entry: who to tell, the messages, and what was sent. */
@@ -311,18 +388,20 @@ export function updatesForIncident(incidentId, user = null) {
   const current = currentUpdate(incidentId);
   const { event, incident } = current;
   const from = user?.full_name ?? '';
-  const recipients = complainantContacts(incidentId).map((p) => {
-    const templates = templatesFor(incident, p, current, from);
+  const recipients = partyContacts(incidentId).map((p) => {
+    const templates = p.resident_id ? templatesFor(incident, p, current, from) : [];
     const first = templates[0];
     return {
-      ...p, notify_ok: Boolean(p.notify_ok), templates,
+      ...p, role_label: ROLE_LABELS[p.party_role], notify_ok: Boolean(p.notify_ok), templates,
       subject: first?.subject ?? null, text: first?.text ?? null,
     };
   });
   const history = getDb()
     .prepare(
-      `SELECT n.id, n.channel, n.event, n.recipient, n.status, n.error, n.created_at, n.sent_at, u.full_name AS created_by_name
-       FROM notifications n LEFT JOIN users u ON u.id = n.created_by WHERE n.incident_id = ? ORDER BY n.id DESC LIMIT 30`,
+      `SELECT n.id, n.channel, n.event, n.recipient, n.party_role, n.status, n.error, n.created_at, n.sent_at,
+              r.full_name AS person_name, u.full_name AS created_by_name
+       FROM notifications n LEFT JOIN users u ON u.id = n.created_by LEFT JOIN residents r ON r.id = n.resident_id
+       WHERE n.incident_id = ? ORDER BY n.id DESC LIMIT 30`,
     )
     .all(incidentId);
   return { auto: deliveryStatus(), event, recipients, history };
@@ -332,20 +411,56 @@ export function updatesForIncident(incidentId, user = null) {
 export function logManual(incidentId, { channel, resident_id: residentId, template, subject, body }, user) {
   const incident = findIncident(incidentId);
   if (incident.voided_at) throw new AppError('This blotter entry was voided', 409);
-  const person = complainantContacts(incidentId, residentId)[0];
-  if (!person) throw new ValidationError('That person is not a complainant on this entry', [{ field: 'resident_id', message: 'Not a complainant here' }]);
+  const person = findRecipient(incidentId, residentId);
   const recipient = person.email;
-  if (!recipient) throw new ValidationError('No email on record for this complainant');
   // The message as the secretary sent it (they may have edited the ready-made one).
   const current = currentUpdate(incidentId);
   const ready = templatesFor(incident, person, current, user.full_name);
   const chosen = ready.find((t) => t.key === template) ?? ready[0];
   const id = insertRow({
-    incident_id: incidentId, resident_id: residentId, channel, event: chosen.key, recipient,
+    incident_id: incidentId, resident_id: residentId, party_role: person.party_role, channel, event: chosen.key, recipient,
     subject: subject || chosen.subject,
     body: body || chosen.text,
     status: 'opened', created_by: user.id, created_at: nowPH(),
   });
   audit({ userId: user.id, action: `notify:${channel}`, entity: 'incident', entityId: incidentId, details: { resident_id: residentId } });
   return { id };
+}
+
+// ---------- The office's list of every email ----------
+const EMAIL_SELECT = `SELECT n.id, n.incident_id, n.resident_id, n.party_role, n.channel, n.event, n.recipient, n.subject, n.status, n.error,
+    n.created_at, n.sent_at, i.blotter_no, i.title AS incident_title, r.full_name AS person_name, u.full_name AS created_by_name
+  FROM notifications n JOIN incidents i ON i.id = n.incident_id
+  LEFT JOIN residents r ON r.id = n.resident_id LEFT JOIN users u ON u.id = n.created_by`;
+
+const withLabels = (row) => ({ ...row, role_label: ROLE_LABELS[row.party_role] ?? null });
+
+/** Every email sent (or tried) to complainants and respondents, newest first, with filters. */
+export function listEmails({ q, status, role, page = 1, limit = 20 } = {}) {
+  const where = [];
+  const params = {};
+  if (q) {
+    where.push('(r.full_name LIKE @q OR n.recipient LIKE @q OR i.blotter_no LIKE @q OR n.subject LIKE @q)');
+    params.q = `%${q.trim().replace(/\s+/g, ' ')}%`;
+  }
+  if (status) {
+    where.push('n.status = @status');
+    params.status = status;
+  }
+  if (role) {
+    where.push('n.party_role = @role');
+    params.role = role;
+  }
+  const sql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  const db = getDb();
+  const total = db.prepare(`SELECT COUNT(*) AS n FROM notifications n JOIN incidents i ON i.id = n.incident_id LEFT JOIN residents r ON r.id = n.resident_id ${sql}`).get(params).n;
+  const data = db.prepare(`${EMAIL_SELECT} ${sql} ORDER BY n.id DESC LIMIT @limit OFFSET @offset`).all({ ...params, limit, offset: (page - 1) * limit }).map(withLabels);
+  const counts = { sent: 0, failed: 0, skipped: 0, opened: 0, queued: 0 };
+  for (const c of db.prepare('SELECT status, COUNT(*) AS n FROM notifications GROUP BY status').all()) counts[c.status] = c.n;
+  return { data, counts, pagination: { page, limit, total, pages: Math.max(1, Math.ceil(total / limit)) } };
+}
+
+/** The emails one person received, for their resident page. */
+export function emailsForResident(residentId, limit = 20) {
+  return getDb().prepare(`${EMAIL_SELECT} WHERE n.resident_id = ? ORDER BY n.id DESC LIMIT ?`).all(residentId, limit).map(withLabels);
 }

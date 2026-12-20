@@ -19,7 +19,7 @@ import {
 } from './incidentRules.js';
 import { ROLES } from './roles.js';
 import { audit } from './auditService.js';
-import { notifyComplainants, updatesForIncident } from './notificationService.js';
+import { notifyParties, updatesForIncident } from './notificationService.js';
 import { assertComplainantsVerified, linkParties, NEEDS_VERIFIED_ID, unverifiedComplainants } from './residentService.js';
 
 const LIST_SELECT = `
@@ -331,7 +331,7 @@ export function changeIncidentStatus(id, { status, remarks }, user) {
     ).run(id, existing.status, status, remarks || null, user.id, now);
   })();
   audit({ userId: user.id, action: `status:${status}`, entity: 'incident', entityId: id, details: { from: existing.status } });
-  notifyComplainants(id, `status:${status}`, {}, user);
+  notifyParties(id, `status:${status}`, {}, user);
   return getIncident(id, user);
 }
 
@@ -403,7 +403,7 @@ export function createHearing(id, data, user) {
     )
     .run(id, incident.kp_stage ?? 'mediation', data.scheduled_at, data.venue || 'Barangay Hall', data.notes ?? null, user.id, nowPH());
   audit({ userId: user.id, action: 'hearing:create', entity: 'incident', entityId: id, details: { hearing_id: info.lastInsertRowid, at: data.scheduled_at } });
-  notifyComplainants(id, 'hearing', { scheduled_at: data.scheduled_at, venue: data.venue || 'Barangay Hall' }, user);
+  notifyParties(id, 'hearing', { scheduled_at: data.scheduled_at, venue: data.venue || 'Barangay Hall' }, user);
   return getIncident(id, user);
 }
 

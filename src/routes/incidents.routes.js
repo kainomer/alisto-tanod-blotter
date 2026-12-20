@@ -38,8 +38,9 @@ router.post('/:id/kp/extend', requireRole('captain'), validateBody(kpNoteSchema)
 router.post('/:id/hearings', office, validateBody(hearingSchema), incidents.addHearing);
 router.patch('/:id/hearings/:hid', office, validateBody(hearingUpdateSchema), incidents.editHearing);
 
-// Case updates for complainants (the secretary texts or emails from their own phone)
+// Email updates to complainants and respondents
 router.post('/:id/notifications', office, validateBody(manualNoticeSchema), incidents.manualNotice);
+router.post('/:id/parties/:pid/resident', office, incidents.partyResident);
 
 // Printable documents
 router.get('/:id/certified-copy.pdf', office, validateQuery(certifiedCopyQuerySchema), incidents.certifiedCopy);

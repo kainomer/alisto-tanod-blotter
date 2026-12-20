@@ -80,13 +80,16 @@ export function createApp() {
   app.get('/people', requirePageLogin('secretary', 'captain'), page('people.html'));
   app.get('/residents', requirePageLogin(), page('residents.html'));
   app.get('/residents/:id', requirePageLogin('secretary', 'captain'), page('resident.html'));
+  app.get('/emails', requirePageLogin('secretary', 'captain'), page('emails.html'));
   app.get('/privacy', page('privacy.html'));
 
   // ---- Static files ----
   app.use('/vendor/leaflet', express.static(path.join(ROOT, 'node_modules', 'leaflet', 'dist'), { maxAge: '7d' }));
   app.use('/vendor/chart.js', express.static(path.join(ROOT, 'node_modules', 'chart.js', 'dist'), { maxAge: '7d' }));
   app.use('/vendor/fonts', express.static(path.join(ROOT, 'node_modules', '@fontsource-variable', 'public-sans'), { maxAge: '30d' }));
-  app.use(express.static(PUBLIC_DIR, { index: false, maxAge: config.isProduction ? '1h' : 0 }));
+  // maxAge 0: the browser asks again on every load (a quick 304 when unchanged), so a new
+  // deploy shows at once instead of after an hour of cached scripts.
+  app.use(express.static(PUBLIC_DIR, { index: false, maxAge: 0 }));
 
   // ---- Not found + error handling (must be last) ----
   app.use(pageNotFound);
