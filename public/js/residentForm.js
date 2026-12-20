@@ -50,7 +50,7 @@ export async function openResidentDialog({ resident = null, prefill = {} } = {})
         <div data-field-wrap><label class="label" for="rd-email">Email</label>
           <input class="input" id="rd-email" name="email" type="email" maxlength="120" autocomplete="off" value="${esc(r.email ?? '')}"></div>
         <div class="sm:col-span-2"><label class="inline-flex items-start gap-2 text-sm"><input type="checkbox" class="mt-1" name="notify_ok" ${r.notify_ok ? 'checked' : ''}>
-          <span>Agreed to receive updates on their case by text and email. <span class="muted">Ask the person first. Only the status of the case is sent.</span></span></label></div>
+          <span>Agreed to receive updates on their case by email. <span class="muted">Ask the person first. Only the status of the case is sent.</span></span></label></div>
         <div class="sm:col-span-2" data-field-wrap><label class="label" for="rd-address">Address</label>
           <input class="input" id="rd-address" name="address" maxlength="160" placeholder="House no., street, purok, barangay, town" value="${esc(r.address ?? '')}"></div>
         <div data-field-wrap><label class="label" for="rd-idtype">Valid ID presented</label>

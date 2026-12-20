@@ -145,29 +145,28 @@ function luponHtml(incident) {
   </section>`;
 }
 
-// ---------- Case updates for the complainants (office only) ----------
-const CHANNEL_LABELS = { email: 'Email', sms: 'Text', email_manual: 'Email from own app', sms_manual: 'Text from own phone' };
+// ---------- Case updates for the complainants by email (office only) ----------
+const CHANNEL_LABELS = { email: 'Email', email_manual: 'Email from own app', sms: 'Text', sms_manual: 'Text' };
 const NOTICE_STATUS = {
   sent: ['badge-settled', 'Sent'],
   queued: ['badge-scheduled', 'Sending'],
   failed: ['badge-endorsed_police', 'Failed'],
   skipped: ['badge-dismissed', 'Not sent'],
-  opened: ['badge-filed', 'Opened on phone'],
+  opened: ['badge-filed', 'Opened in email app'],
 };
 
 function updatesHtml(incident) {
   const u = incident.complainant_updates;
   if (!u || incident.voided_at) return '';
-  const onOff = (on) => (on ? '<strong class="text-emerald-700 dark:text-emerald-400">on</strong>' : '<strong>off</strong>');
   const people = u.recipients
     .map((r) => {
-      const ready = r.templates?.length;
-      const sms = r.mobile && ready ? `<button type="button" class="btn btn-primary btn-sm" data-compose="sms" data-resident="${r.resident_id}">Text update</button>` : '';
-      const mail = r.email && ready ? `<button type="button" class="btn btn-secondary btn-sm" data-compose="email" data-resident="${r.resident_id}">Email update</button>` : '';
+      const action = r.email && r.templates?.length
+        ? `<button type="button" class="btn btn-primary btn-sm mt-2" data-compose data-resident="${r.resident_id}">Email update</button>`
+        : `<p class="mt-1 text-xs">No email on record. ${r.resident_id ? `<a class="font-semibold underline" href="/residents/${r.resident_id}">Add their email</a>` : ''}</p>`;
       return `<li class="py-2">
         <p class="text-sm font-semibold">${esc(r.full_name)} ${r.notify_ok ? '<span class="badge badge-verified">Agreed to updates</span>' : '<span class="badge badge-unverified">No consent yet</span>'}</p>
-        <p class="text-xs muted">${[r.mobile, r.email].filter(Boolean).map(esc).join(' · ') || 'No mobile or email on record'}</p>
-        ${sms || mail ? `<div class="mt-2 flex flex-wrap gap-2">${sms}${mail}</div>` : ''}
+        ${r.email ? `<p class="text-xs muted">${esc(r.email)}</p>` : ''}
+        ${action}
       </li>`;
     })
     .join('');
@@ -183,76 +182,63 @@ function updatesHtml(incident) {
   return `<section class="card no-print scroll-mt-20" id="updates" aria-labelledby="upd-title">
     <div class="card-head"><h2 class="card-title" id="upd-title">Complainant updates</h2></div>
     <div class="card-body">
-      <p class="text-sm">Send the complainant a blotter update: the status, the date and the next step, ready to send. You can edit it first.</p>
+      <p class="text-sm">Email the complainant a blotter update: the status, the date and the next step, ready to send. You can edit it first.</p>
       <ul class="mt-1 divide-y divide-slate-100 dark:divide-night-3">${people}</ul>
       <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide muted">Sent so far</h3>
       ${history}
-      <p class="mt-4 border-t border-slate-100 pt-3 text-xs muted dark:border-night-3">Automatic email: ${onOff(u.auto.email)} · Automatic text: ${onOff(u.auto.sms)}. These go out on each case update to complainants who agreed. Only the status is sent, never the narrative.</p>
+      <p class="mt-4 border-t border-slate-100 pt-3 text-xs muted dark:border-night-3">${u.auto.email
+        ? '<strong class="text-emerald-700 dark:text-emerald-400">Automatic email is on.</strong> An update also goes out by itself on each case change to complainants who agreed.'
+        : '<strong>Automatic email is off</strong> (no Mailjet keys). The button opens your own email app instead.'} Only the status is sent, never the narrative.</p>
     </div>
   </section>`;
 }
 
-// One text is 160 characters; longer messages are split into parts of 153.
-const smsParts = (text) => (text.length <= 160 ? 1 : Math.ceil(text.length / 153));
-
 /**
  * Write the update before sending: pick a ready-made message (already filled in with the
- * person's name, the blotter number and the date), edit it if needed, then open it in the
- * phone's Messages app or the email app. Sending itself happens on the secretary's phone.
+ * person's name, the blotter number, the status and the next step), edit it if needed, then
+ * send it from the system (Mailjet) or, without Mailjet, open it in the secretary's email app.
  */
-function composeDialog(incident, person, kind) {
-  const isSms = kind === 'sms';
-  const to = isSms ? person.mobile : person.email;
-  // With the Mailjet (email) or Twilio (text) keys set, the system sends it directly.
-  const direct = Boolean(incident.complainant_updates.auto?.[isSms ? 'sms' : 'email']);
-  const how = direct
-    ? `The system sends it right away from Barangay ${isSms ? 'Bolasi by text (Twilio)' : 'Bolasi\'s email (Mailjet)'}.`
-    : `Automatic ${isSms ? 'text' : 'email'} is off, so this opens your ${isSms ? 'phone\'s Messages app' : 'email app'} with the message ready.`;
+function composeDialog(incident, person) {
+  const to = person.email;
+  const direct = Boolean(incident.complainant_updates.auto?.email);
   const dialog = document.createElement('dialog');
   dialog.className = 'modal';
   dialog.innerHTML = `
     <form method="dialog" class="p-5" novalidate>
-      <h2 class="text-lg font-semibold">${isSms ? 'Text' : 'Email'} update to ${esc(person.full_name)}</h2>
+      <h2 class="text-lg font-semibold">Email update to ${esc(person.full_name)}</h2>
       <p class="mt-1 text-sm muted">To: <span class="font-mono">${esc(to)}</span></p>
       <div class="mt-4 space-y-4">
         <div><label class="label" for="cmp-template">Ready-made message</label>
           <select class="input" id="cmp-template" name="template">${person.templates.map((t) => `<option value="${esc(t.key)}">${esc(t.label)}</option>`).join('')}</select>
-          <p class="mt-1 text-xs muted">Already filled in with the name, blotter number and dates. You can still edit it below.</p></div>
-        ${isSms ? '' : '<div><label class="label" for="cmp-subject">Subject</label><input class="input" id="cmp-subject" name="subject" maxlength="200"></div>'}
+          <p class="mt-1 text-xs muted">Already filled in with the name, blotter number, status and next step. You can still edit it below.</p></div>
+        <div><label class="label" for="cmp-subject">Subject</label><input class="input" id="cmp-subject" name="subject" maxlength="200"></div>
         <div><label class="label" for="cmp-body">Message</label>
-          <textarea class="input font-sans" id="cmp-body" name="body" rows="${isSms ? 6 : 11}" maxlength="2000"></textarea>
-          <p class="mt-1 text-xs muted" data-count aria-live="polite"></p></div>
+          <textarea class="input font-sans" id="cmp-body" name="body" rows="11" maxlength="2000"></textarea></div>
       </div>
-      <p class="mt-3 text-sm">${how}</p>
+      <p class="mt-3 text-sm">${direct
+        ? 'The system sends it right away from Barangay Bolasi\'s email.'
+        : 'Automatic email is off, so this opens your email app with the message ready.'}</p>
       <p class="mt-1 text-xs muted">Only the case status goes in the message, never the narrative or the other party's details.</p>
       <div class="mt-6 flex flex-wrap items-center justify-end gap-2">
         <button value="cancel" formnovalidate class="btn btn-ghost">Cancel</button>
         <button type="button" class="btn btn-ghost" data-copy>Copy</button>
         ${direct
-          ? `<button value="open" class="btn btn-secondary">${isSms ? 'Use my phone instead' : 'Use my email app instead'}</button>
-             <button value="send" class="btn btn-primary">${isSms ? 'Send text now' : 'Send email now'}</button>`
-          : `<button value="open" class="btn btn-primary">${isSms ? 'Open in Messages' : 'Open in email app'}</button>`}
+          ? '<button value="open" class="btn btn-secondary">Use my email app instead</button><button value="send" class="btn btn-primary">Send email now</button>'
+          : '<button value="open" class="btn btn-primary">Open in email app</button>'}
       </div>
     </form>`;
   document.body.append(dialog);
   const form = dialog.querySelector('form');
-  const count = dialog.querySelector('[data-count]');
   const fill = () => {
     const t = person.templates.find((x) => x.key === form.elements.template.value) ?? person.templates[0];
-    form.elements.body.value = isSms ? t.sms : t.text;
-    if (!isSms) form.elements.subject.value = t.subject;
-    showCount();
-  };
-  const showCount = () => {
-    const n = form.elements.body.value.length;
-    count.textContent = isSms ? `${n} characters · ${smsParts(form.elements.body.value)} text${smsParts(form.elements.body.value) > 1 ? 's' : ''}` : `${n} characters`;
+    form.elements.body.value = t.text;
+    form.elements.subject.value = t.subject;
   };
   form.elements.template.addEventListener('change', fill);
-  form.elements.body.addEventListener('input', showCount);
   dialog.querySelector('[data-copy]').addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(isSms ? form.elements.body.value : `${form.elements.subject.value}\n\n${form.elements.body.value}`);
-      toast('Message copied. Paste it in your Messages or email app.');
+      await navigator.clipboard.writeText(`${form.elements.subject.value}\n\n${form.elements.body.value}`);
+      toast('Message copied. Paste it in your email app.');
     } catch {
       form.elements.body.select();
       toast('Select the message and copy it.', 'error');
@@ -260,23 +246,20 @@ function composeDialog(incident, person, kind) {
   });
   dialog.addEventListener('close', async () => {
     const choice = dialog.returnValue;
-    const send = choice === 'open' || choice === 'send';
     const body = form.elements.body.value.trim();
-    const subject = isSms ? undefined : form.elements.subject.value.trim();
+    const subject = form.elements.subject.value.trim();
     const template = form.elements.template.value;
     dialog.remove();
-    if (!send) return;
+    if (choice !== 'open' && choice !== 'send') return;
     if (body.length < 10) {
       toast('Write the message first.', 'error');
       return;
     }
+    const payload = { resident_id: person.resident_id, template, subject, body };
     if (choice === 'send') {
       try {
-        await api(`/api/incidents/${incident.id}/notifications`, {
-          method: 'POST',
-          body: { channel: isSms ? 'sms' : 'email', resident_id: person.resident_id, template, subject, body },
-        });
-        toast(`${isSms ? 'Text' : 'Email'} sent to ${person.full_name}.`);
+        await api(`/api/incidents/${incident.id}/notifications`, { method: 'POST', body: { channel: 'email', ...payload } });
+        toast(`Email sent to ${person.full_name}.`);
       } catch (err) {
         toast(err.message, 'error');
       }
@@ -284,14 +267,9 @@ function composeDialog(incident, person, kind) {
       return;
     }
     try {
-      // Keep a record of what was sent from here, then hand the message to the phone.
-      await api(`/api/incidents/${incident.id}/notifications`, {
-        method: 'POST',
-        body: { channel: isSms ? 'sms_manual' : 'email_manual', resident_id: person.resident_id, template, subject, body },
-      });
-      window.location.href = isSms
-        ? `sms:${to}?&body=${encodeURIComponent(body)}`
-        : `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      // Keep a record of what was sent from here, then hand the message to the email app.
+      await api(`/api/incidents/${incident.id}/notifications`, { method: 'POST', body: { channel: 'email_manual', ...payload } });
+      window.location.href = `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
       setTimeout(load, 1500);
     } catch (err) {
       toast(err.message, 'error');
@@ -306,7 +284,7 @@ function bindUpdates(incident) {
   document.querySelectorAll('[data-compose]').forEach((button) =>
     button.addEventListener('click', () => {
       const person = incident.complainant_updates.recipients.find((r) => r.resident_id === Number(button.dataset.resident));
-      if (person) composeDialog(incident, person, button.dataset.compose);
+      if (person) composeDialog(incident, person);
     }),
   );
 }

@@ -144,11 +144,11 @@ export function deleteAttachment(req, res) {
 }
 
 // ---- Case updates sent from the secretary's own phone (text or email) ----
-// "Send now" (email or sms) goes out through Mailjet or Twilio; the *_manual channels only
-// record a message the secretary opened on their own phone.
+// "Send email now" goes out through Mailjet; email_manual only records an email the
+// secretary opened in their own email app.
 export async function manualNotice(req, res) {
   const id = parseId(req.params.id);
-  const result = ['email', 'sms'].includes(req.valid.channel) ? await sendNow(id, req.valid, req.user) : logManual(id, req.valid, req.user);
+  const result = req.valid.channel === 'email' ? await sendNow(id, req.valid, req.user) : logManual(id, req.valid, req.user);
   res.status(201).json(result);
 }
 

@@ -73,7 +73,6 @@ function idPanel(r) {
 function updatesPanel(data) {
   const r = data.resident;
   const open = data.cases.filter((c) => c.party_role === 'complainant' && !c.voided_at && ['filed', 'under_mediation'].includes(c.status));
-  const reach = [r.contact_no && 'text', r.email && 'email'].filter(Boolean);
   const consent = r.notify_ok
     ? '<span class="badge badge-verified">Agreed to updates</span>'
     : '<span class="badge badge-unverified">No consent yet</span>';
@@ -83,22 +82,22 @@ function updatesPanel(data) {
   let body;
   if (!open.length) {
     body = '<p class="text-sm muted">No open case where this person is the complainant. Updates are for cases still filed or in mediation.</p>';
-  } else if (!reach.length) {
-    body = '<p class="text-sm">Add a mobile number or email first.</p><button type="button" class="btn btn-secondary btn-sm mt-2" data-act="edit">Add mobile or email</button>';
+  } else if (!r.email) {
+    body = '<p class="text-sm">Updates are sent by email. Add their email first.</p><button type="button" class="btn btn-secondary btn-sm mt-2" data-act="edit">Add email</button>';
   } else {
-    body = `<p class="text-sm">Open a case below to send a <strong>${reach.join(' or ')}</strong> update:</p>
+    body = `<p class="text-sm">Open a case below to send an <strong>email</strong> update:</p>
       <ul class="mt-2 space-y-1.5">${open
         .map((c) => `<li><a class="btn btn-secondary btn-sm w-full justify-between" href="/incidents/${c.incident_id}#updates"><span class="truncate">${esc(c.blotter_no)}</span><span aria-hidden="true">Send update →</span></a></li>`)
         .join('')}</ul>`;
   }
   return `<section class="card" aria-labelledby="cu-title">
-    <div class="card-head"><h2 class="card-title" id="cu-title">Case updates</h2>${consent}</div>
+    <div class="card-head"><h2 class="card-title" id="cu-title">Case updates by email</h2>${consent}</div>
     <div class="card-body space-y-3">
-      <dl class="grid gap-3">${row('Mobile no.', esc(r.contact_no ?? ''))}${row('Email', esc(r.email ?? ''))}</dl>
+      <dl class="grid gap-3">${row('Email', esc(r.email ?? ''))}${row('Mobile no.', esc(r.contact_no ?? ''))}</dl>
       ${consentNote}
       <div class="border-t border-slate-100 pt-3 dark:border-night-3">${body}</div>
       <p class="text-xs muted">${r.notify_ok
-        ? 'Automatic email and text also go out on every case update.'
+        ? 'An automatic email also goes out on every case update.'
         : 'Nothing is sent automatically until they agree. Ask them, then tick the consent box in Edit details.'}</p>
     </div>
   </section>`;
