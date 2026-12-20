@@ -73,7 +73,7 @@ A Node.js web system that replaces the paper blotter book and patrol logbook of 
 - **Complainant updates by email:** each update says the **status, the date of the last change and the next step** (never the narrative):
   - **Automatic email** (Mailjet) on each case update, only to people who agreed. Consent is recorded with the date and who recorded it (RA 10173).
   - **Hearing reminder** the day before each hearing.
-  - **Email update** button: the secretary picks a **ready-made message** (blotter update, hearing reminder, "please bring a valid ID", "please come to the barangay hall"), edits it if needed, and presses **Send email now**. Without Mailjet keys it opens their own email app instead.
+  - **Email update** button: the secretary picks a **ready-made message** (blotter update, hearing reminder, "please bring a valid ID", "please come to the barangay hall"), edits it if needed, and presses **Send email now**; an **Email sent** pop-up confirms it. Without Mailjet keys it opens their own email app instead.
   - Every email is listed on the entry as sent, failed, not sent or opened in email app.
 - **Person records** (secretary, captain): search a name across every entry, even people without a resident record, flagging repeat respondents.
 - **Privacy (RA 10173):** a tanod sees ages, addresses, contact numbers and attachments only on entries they recorded. Privacy notice at `/privacy`, linked from the login page and the blotter form.
