@@ -146,7 +146,7 @@ function luponHtml(incident) {
 }
 
 // ---------- Case updates for the complainants (office only) ----------
-const CHANNEL_LABELS = { email: 'Automatic email', sms: 'Automatic text', email_manual: 'Email from phone', sms_manual: 'Text from phone' };
+const CHANNEL_LABELS = { email: 'Email', sms: 'Text', email_manual: 'Email from own app', sms_manual: 'Text from own phone' };
 const NOTICE_STATUS = {
   sent: ['badge-settled', 'Sent'],
   queued: ['badge-scheduled', 'Sending'],
@@ -183,7 +183,7 @@ function updatesHtml(incident) {
   return `<section class="card no-print scroll-mt-20" id="updates" aria-labelledby="upd-title">
     <div class="card-head"><h2 class="card-title" id="upd-title">Complainant updates</h2></div>
     <div class="card-body">
-      <p class="text-sm">Send the complainant a ready-made message about their case from your phone or email. You can edit it before sending.</p>
+      <p class="text-sm">Send the complainant a blotter update: the status, the date and the next step, ready to send. You can edit it first.</p>
       <ul class="mt-1 divide-y divide-slate-100 dark:divide-night-3">${people}</ul>
       <h3 class="mt-4 text-xs font-semibold uppercase tracking-wide muted">Sent so far</h3>
       ${history}
@@ -203,6 +203,11 @@ const smsParts = (text) => (text.length <= 160 ? 1 : Math.ceil(text.length / 153
 function composeDialog(incident, person, kind) {
   const isSms = kind === 'sms';
   const to = isSms ? person.mobile : person.email;
+  // With the Mailjet (email) or Twilio (text) keys set, the system sends it directly.
+  const direct = Boolean(incident.complainant_updates.auto?.[isSms ? 'sms' : 'email']);
+  const how = direct
+    ? `The system sends it right away from Barangay ${isSms ? 'Bolasi by text (Twilio)' : 'Bolasi\'s email (Mailjet)'}.`
+    : `Automatic ${isSms ? 'text' : 'email'} is off, so this opens your ${isSms ? 'phone\'s Messages app' : 'email app'} with the message ready.`;
   const dialog = document.createElement('dialog');
   dialog.className = 'modal';
   dialog.innerHTML = `
@@ -218,11 +223,15 @@ function composeDialog(incident, person, kind) {
           <textarea class="input font-sans" id="cmp-body" name="body" rows="${isSms ? 6 : 11}" maxlength="2000"></textarea>
           <p class="mt-1 text-xs muted" data-count aria-live="polite"></p></div>
       </div>
-      <p class="mt-3 text-xs muted">Only the case status goes in the message, never the narrative or the other party's details.</p>
-      <div class="mt-6 flex flex-wrap justify-end gap-2">
-        <button value="cancel" formnovalidate class="btn btn-secondary">Cancel</button>
-        <button type="button" class="btn btn-secondary" data-copy>Copy message</button>
-        <button value="ok" class="btn btn-primary">${isSms ? 'Open in Messages' : 'Open in email app'}</button>
+      <p class="mt-3 text-sm">${how}</p>
+      <p class="mt-1 text-xs muted">Only the case status goes in the message, never the narrative or the other party's details.</p>
+      <div class="mt-6 flex flex-wrap items-center justify-end gap-2">
+        <button value="cancel" formnovalidate class="btn btn-ghost">Cancel</button>
+        <button type="button" class="btn btn-ghost" data-copy>Copy</button>
+        ${direct
+          ? `<button value="open" class="btn btn-secondary">${isSms ? 'Use my phone instead' : 'Use my email app instead'}</button>
+             <button value="send" class="btn btn-primary">${isSms ? 'Send text now' : 'Send email now'}</button>`
+          : `<button value="open" class="btn btn-primary">${isSms ? 'Open in Messages' : 'Open in email app'}</button>`}
       </div>
     </form>`;
   document.body.append(dialog);
@@ -250,7 +259,8 @@ function composeDialog(incident, person, kind) {
     }
   });
   dialog.addEventListener('close', async () => {
-    const send = dialog.returnValue === 'ok';
+    const choice = dialog.returnValue;
+    const send = choice === 'open' || choice === 'send';
     const body = form.elements.body.value.trim();
     const subject = isSms ? undefined : form.elements.subject.value.trim();
     const template = form.elements.template.value;
@@ -258,6 +268,19 @@ function composeDialog(incident, person, kind) {
     if (!send) return;
     if (body.length < 10) {
       toast('Write the message first.', 'error');
+      return;
+    }
+    if (choice === 'send') {
+      try {
+        await api(`/api/incidents/${incident.id}/notifications`, {
+          method: 'POST',
+          body: { channel: isSms ? 'sms' : 'email', resident_id: person.resident_id, template, subject, body },
+        });
+        toast(`${isSms ? 'Text' : 'Email'} sent to ${person.full_name}.`);
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+      load();
       return;
     }
     try {

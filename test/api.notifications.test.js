@@ -50,7 +50,7 @@ let counter = 0;
 async function caseFor({ consent = true, email = 'complainant@example.com', mobile = '09171234567' } = {}) {
   counter += 1;
   const resident = (await secretary.post('/api/residents').send({
-    full_name: `Notice Test Person ${'ABCDEFGHIJ'[counter]}`, birthdate: '1990-01-01', purok_id: 3, is_resident: true,
+    full_name: `Notice Test Person ${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[counter]}`, birthdate: '1990-01-01', purok_id: 3, is_resident: true,
     id_type: 'philsys', id_number: `1234-0000-${String(counter).padStart(4, '0')}`, email, contact_no: mobile, notify_ok: consent,
   })).body.resident;
   await secretary.post(`/api/residents/${resident.id}/verification`).send({ decision: 'verified' });
@@ -149,7 +149,7 @@ describe('Updates sent from the secretary\'s own phone', () => {
     const updates = (await secretary.get(`/api/incidents/${incident.id}`)).body.incident.complainant_updates;
     assert.equal(updates.history[0].status, 'opened');
     assert.equal(updates.recipients[0].mobile, '+639171234567');
-    assert.match(updates.recipients[0].sms, /Naitala na po/);
+    assert.match(updates.recipients[0].sms, /UPDATE - Naitala \(Filed\)/);
   });
   test('tanods do not get the complainants\' contact list', async () => {
     const { incident } = await caseFor();
@@ -171,6 +171,35 @@ describe('Ready-made messages, consent proof and hearing reminders', () => {
     assert.equal(res.status, 201);
     const latest = (await secretary.get(`/api/incidents/${incident.id}`)).body.incident.complainant_updates.history[0];
     assert.equal(latest.event, 'visit_office');
+  });
+
+  test('the update says the status, the date and the next step, without the ID reminder once verified', async () => {
+    const { incident } = await caseFor();
+    const t = (await secretary.get(`/api/incidents/${incident.id}`)).body.incident.complainant_updates.recipients[0].templates[0];
+    assert.match(t.text, /Status: Naitala \(Filed\)/);
+    assert.match(t.text, /Huling update: [A-Z][a-z]{2} \d{1,2}, \d{4}/);
+    assert.match(t.text, /Susunod na hakbang: /);
+    assert.doesNotMatch(t.text, /hindi pa po na-verify/);
+    assert.match(t.subject, /Status: Naitala/);
+  });
+
+  test('Send now sends the edited email through Mailjet and records it as sent; a failed text says why', async () => {
+    const { incident, resident } = await caseFor();
+    calls = [];
+    const body = 'Magandang araw po. Edited na update ng inyong blotter. Salamat po.';
+    const res = await secretary.post(`/api/incidents/${incident.id}/notifications`).send({ channel: 'email', resident_id: resident.id, subject: 'Update po', body });
+    assert.equal(res.status, 201);
+    assert.equal(res.body.status, 'sent');
+    const mail = JSON.parse(calls.find((c) => c.url.includes('/v3.1/send')).body).Messages[0];
+    assert.equal(mail.TextPart, body);
+    assert.equal(mail.Subject, 'Update po');
+    failSms = true;
+    const sms = await secretary.post(`/api/incidents/${incident.id}/notifications`).send({ channel: 'sms', resident_id: resident.id });
+    assert.equal(sms.status, 502);
+    assert.match(sms.body.error, /Not sent/);
+    const history = (await secretary.get(`/api/incidents/${incident.id}`)).body.incident.complainant_updates.history;
+    assert.deepEqual(history.slice(0, 2).map((h) => [h.channel, h.status]), [['sms', 'failed'], ['email', 'sent']]);
+    assert.equal((await tanod.post(`/api/incidents/${incident.id}/notifications`).send({ channel: 'email', resident_id: resident.id })).status, 403);
   });
 
   test('consent records when it was given and by whom, and is cleared when withdrawn', async () => {

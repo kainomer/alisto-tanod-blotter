@@ -37,42 +37,83 @@ export function readableDateTime(value) {
   return `${MONTHS[m - 1]} ${d}, ${y}, ${((hh + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'AM' : 'PM'}`;
 }
 
+// What each case status means for the complainant, and what happens next.
+const STATUS_INFO = {
+  filed: { label: 'Naitala (Filed)', next: 'Susuriin ng opisina ng barangay ang inyong reklamo at ipapatawag ang kabilang panig para sa mediation.' },
+  under_mediation: { label: 'Nasa mediation ng Punong Barangay', next: 'Hintayin po ang patawag (summons) na may petsa ng pagdinig.' },
+  settled: { label: 'Naayos na (Amicable settlement)', next: 'May 10 araw ang bawat panig para tumutol kung may pandaraya, karahasan o pananakot.' },
+  cfa_issued: { label: 'May Certificate to File Action', next: 'Maaari na po kayong magsampa ng kaso sa korte o sa piskal.' },
+  endorsed_police: { label: 'Ini-endorse sa PNP', next: 'Makikipag-ugnayan po sa inyo ang PNP para sa tamang aksyon.' },
+  dismissed: { label: 'Isinara (Dismissed)', next: 'Pumunta po sa barangay hall kung may tanong kayo.' },
+};
+
+const dateOnly = (value) => (value ? readableDateTime(value).split(', ').slice(0, 2).join(', ') : '');
+
 /**
- * The update itself, in plain Filipino. Returns { subject, text, sms }.
- * `from` is the secretary's name when they send it themselves; without it the message
- * says it was sent automatically.
+ * A blotter update in plain Filipino: what changed, the current status, the date of the last
+ * change and the next step. Returns { subject, text, sms }, or null for an unknown event.
+ *   from       the secretary's name when they send it; without it the message says it is automatic
+ *   idPending  the complainant's ID is not yet verified (adds a reminder to bring one)
  */
-export function buildMessage(incident, event, extra = {}, name = '', from = '') {
+export function buildMessage(incident, event, extra = {}, name = '', from = '', idPending = false) {
   const no = incident.blotter_no;
-  const lines = {
-    'status:filed': `Naitala na po ang inyong reklamo sa blotter ng Barangay ${BARANGAY.name}. Dalhin po ang valid ID sa barangay hall kung hindi pa ito na-verify.`,
-    'status:under_mediation': `Ang inyong reklamo ay nasa mediation na ng Punong Barangay. Hintayin po ang patawag (summons) na may petsa ng pagdinig.`,
-    'status:settled': 'Naayos na po ang inyong reklamo sa pamamagitan ng kasunduan (amicable settlement). May 10 araw ang bawat partido para tumutol kung may pandaraya, karahasan o pananakot.',
-    'status:cfa_issued': `Hindi naayos ang kaso sa barangay. Naglabas ang Lupon ng Certificate to File Action${incident.cfa_no ? ` (${incident.cfa_no})` : ''}. Maaari na po kayong magsampa ng kaso sa korte o sa piskal.`,
-    'status:endorsed_police': `Ang inyong reklamo ay ini-endorse na po ng barangay sa ${BARANGAY.municipality} PNP para sa tamang aksyon.`,
-    'status:dismissed': 'Isinara na po ng barangay ang inyong reklamo. Pumunta po sa barangay hall kung may tanong.',
-    hearing: `May pagdinig po ang inyong kaso sa ${readableDateTime(extra.scheduled_at)} sa ${extra.venue || 'Barangay Hall'}. Dumating po nang maaga at dalhin ang valid ID.`,
+  const status = STATUS_INFO[incident.status] ?? { label: incident.status ?? '', next: '' };
+  const when = readableDateTime(extra.scheduled_at);
+  const venue = extra.venue || 'Barangay Hall';
+  const headlines = {
+    hearing: `Naka-iskedyul na po ang pagdinig ng inyong kaso: ${when}, sa ${venue}.`,
+    hearing_reminder: `Paalala po: bukas na ang pagdinig ng inyong kaso, ${when}, sa ${venue}.`,
     id_verified: 'Na-verify na po ng barangay ang inyong valid ID. Maaari nang ituloy ang proseso ng inyong reklamo.',
     id_rejected: `Hindi po tinanggap ang ipinakitang ID${extra.note ? ` (${extra.note})` : ''}. Bumalik po sa barangay hall na may valid ID para maituloy ang inyong reklamo.`,
-    hearing_reminder: `Paalala po: bukas na ang pagdinig ng inyong kaso, ${readableDateTime(extra.scheduled_at)}, sa ${extra.venue || 'Barangay Hall'}. Dumating po nang maaga at dalhin ang valid ID at anumang ebidensya.`,
     bring_id: 'Para maituloy ang inyong reklamo, pakidala po ang isang valid ID (hal. PhilSys, driver\'s license, UMID o voter\'s ID) sa barangay hall, Lunes hanggang Biyernes, 8:00 AM hanggang 5:00 PM.',
     visit_office: 'Pakipunta po sa barangay hall tungkol sa inyong reklamo, Lunes hanggang Biyernes, 8:00 AM hanggang 5:00 PM. Dalhin po ang inyong blotter number.',
   };
-  const body = lines[event];
-  if (!body) return null;
+  let headline;
+  let smsHead;
+  let next = '';
+  if (event.startsWith('status:')) {
+    const info = STATUS_INFO[event.slice(7)];
+    if (!info) return null;
+    headline = `Narito po ang pinakabagong update sa inyong blotter sa Barangay ${BARANGAY.name}.`;
+    smsHead = `UPDATE - ${info.label}.`;
+    next = info.next;
+  } else if (headlines[event]) {
+    headline = headlines[event];
+    if (event === 'hearing' || event === 'hearing_reminder') next = 'Dumating po nang maaga at dalhin ang valid ID at anumang ebidensya.';
+  } else {
+    return null;
+  }
+  const idNote = idPending && !['id_verified', 'id_rejected', 'bring_id'].includes(event)
+    ? 'Paalala: hindi pa po na-verify ang inyong valid ID. Dalhin po ito sa barangay hall para maituloy ang inyong reklamo.'
+    : '';
   const greeting = name ? `Magandang araw po, ${name}.` : 'Magandang araw po.';
+  const details = [
+    `Blotter no.: ${no}`,
+    incident.title ? `Reklamo: ${incident.title}` : '',
+    `Status: ${status.label}`,
+    incident.last_update ? `Huling update: ${dateOnly(incident.last_update)}` : '',
+    next ? `Susunod na hakbang: ${next}` : '',
+  ].filter(Boolean).join('\n');
   const signature = from
     ? `Lubos na gumagalang,\n${from}\nBarangay ${BARANGAY.name}, ${BARANGAY.municipality}, ${BARANGAY.province}`
     : `Barangay ${BARANGAY.name}, ${BARANGAY.municipality}, ${BARANGAY.province}\nAwtomatikong mensahe ito. Para sa mga tanong, pumunta po sa barangay hall.`;
+  const subjectStart = event === 'hearing_reminder' ? 'Paalala sa pagdinig' : event === 'hearing' ? 'Petsa ng pagdinig' : 'Update sa inyong blotter';
   return {
-    subject: `${event === 'hearing_reminder' ? 'Paalala sa pagdinig' : 'Update sa inyong blotter'} ${no} - Barangay ${BARANGAY.name}`,
-    text: `${greeting}\n\n${body}\n\nBlotter no.: ${no}\nReklamo: ${incident.title}\n\n${signature}`,
-    sms: `Brgy. ${BARANGAY.name}, blotter ${no}: ${body}${from ? ` -${from}` : ''}`,
+    subject: `${subjectStart} ${no} - Status: ${status.label}`,
+    text: [greeting, headline, details, idNote, signature].filter(Boolean).join('\n\n'),
+    sms: [`Brgy. ${BARANGAY.name} blotter ${no}: ${smsHead ?? headline}`, smsHead ? '' : `Status: ${status.label}.`, next ? `Susunod: ${next}` : '', idNote ? 'Dalhin po ang valid ID.' : '', from ? `-${from}` : '']
+      .filter(Boolean).join(' '),
   };
 }
 
 function findIncident(id) {
-  const incident = getDb().prepare('SELECT id, blotter_no, title, status, cfa_no, voided_at FROM incidents WHERE id = ?').get(id);
+  const incident = getDb()
+    .prepare(
+      `SELECT i.id, i.blotter_no, i.title, i.status, i.cfa_no, i.voided_at,
+              COALESCE((SELECT MAX(changed_at) FROM incident_status_history WHERE incident_id = i.id), i.created_at) AS last_update
+       FROM incidents i WHERE i.id = ?`,
+    )
+    .get(id);
   if (!incident) throw new NotFoundError('Blotter entry');
   return incident;
 }
@@ -161,6 +202,39 @@ function queue(id, send) {
   pending.add(job);
 }
 
+/**
+ * The secretary presses "Send now": the system sends the (possibly edited) message itself
+ * through Mailjet or Twilio and waits for the answer, so the screen can say sent or failed.
+ */
+export async function sendNow(incidentId, { channel, resident_id: residentId, template, subject, body }, user) {
+  const incident = findIncident(incidentId);
+  if (incident.voided_at) throw new AppError('This blotter entry was voided', 409);
+  const on = deliveryStatus();
+  if (channel === 'email' && !on.email) throw new AppError('Automatic email is off: the Mailjet keys are not set on the server', 409);
+  if (channel === 'sms' && !on.sms) throw new AppError('Automatic text is off: the Twilio keys are not set on the server', 409);
+  const person = complainantContacts(incidentId, residentId)[0];
+  if (!person) throw new ValidationError('That person is not a complainant on this entry', [{ field: 'resident_id', message: 'Not a complainant here' }]);
+  const recipient = channel === 'sms' ? toE164(person.contact_no) : person.email;
+  if (!recipient) throw new ValidationError(channel === 'sms' ? 'No mobile number on record for this complainant' : 'No email on record for this complainant');
+  const ready = templatesFor(incident, person, currentUpdate(incidentId), user.full_name);
+  const chosen = ready.find((t) => t.key === template) ?? ready[0];
+  const message = { subject: subject || chosen.subject, text: body || (channel === 'sms' ? chosen.sms : chosen.text) };
+  const id = insertRow({
+    incident_id: incidentId, resident_id: residentId, channel, event: chosen.key, recipient,
+    subject: channel === 'email' ? message.subject : null, body: message.text, status: 'queued', created_by: user.id, created_at: nowPH(),
+  });
+  audit({ userId: user.id, action: `notify:${channel}`, entity: 'incident', entityId: incidentId, details: { resident_id: residentId } });
+  try {
+    if (channel === 'email') await sendEmail({ to: recipient, name: person.full_name, subject: message.subject, text: message.text });
+    else await sendSms({ to: recipient, body: message.text });
+    finish(id, 'sent');
+    return { id, status: 'sent', recipient };
+  } catch (err) {
+    finish(id, 'failed', String(err.message).slice(0, 300));
+    throw new AppError(`Not sent: ${err.message}`, 502);
+  }
+}
+
 // ---------- Hearing reminders ----------
 /**
  * The day before each hearing, remind the complainants (who agreed) by email and text.
@@ -214,7 +288,7 @@ export function notifyComplainants(incidentId, event, extra = {}, user = null, {
     const now = nowPH();
     // Only people who agreed to receive updates (consent, RA 10173) are sent anything.
     for (const person of complainantContacts(incidentId, onlyResidentId).filter((p) => p.notify_ok)) {
-      const msg = buildMessage(incident, event, extra, person.full_name);
+      const msg = buildMessage(incident, event, extra, person.full_name, '', person.id_status !== 'verified');
       if (!msg) return;
       const base = { incident_id: incidentId, resident_id: person.resident_id, event, created_by: user?.id ?? null, created_at: now };
       if (person.email) {
@@ -257,11 +331,12 @@ const STATUS_TEMPLATE_LABEL = {
  * case. The first one is the update that fits the case right now.
  */
 export function templatesFor(incident, person, current, from = '') {
-  const list = [{ key: current.event, label: `${STATUS_TEMPLATE_LABEL[current.event] ?? 'Case update'} (current)`, extra: current.extra }];
+  const list = [{ key: current.event, label: `Blotter update: ${STATUS_TEMPLATE_LABEL[current.event] ?? 'current status'}`, extra: current.extra }];
   if (current.event === 'hearing') list.push({ key: 'hearing_reminder', label: 'Hearing reminder (the day before)', extra: current.extra });
   if (person.id_status !== 'verified') list.push({ key: 'bring_id', label: 'Please bring a valid ID', extra: {} });
   list.push({ key: 'visit_office', label: 'Please come to the barangay hall', extra: {} });
-  return list.map(({ key, label, extra }) => ({ key, label, ...buildMessage(incident, key, extra, person.full_name, from) }));
+  const idPending = person.id_status !== 'verified';
+  return list.map(({ key, label, extra }) => ({ key, label, ...buildMessage(incident, key, extra, person.full_name, from, idPending) }));
 }
 
 /** Everything the office needs on the blotter entry: who to tell, the messages, and what was sent. */
