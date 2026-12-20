@@ -43,9 +43,13 @@ export function runBlotterContract({ name, anonymous, tanod, validBody }) {
       assert.equal(res.status, 200);
       assert.equal(res.body.data.length, 0);
     });
-    test('8. roles: a tanod cannot delete blotter entries (403)', async () => {
+    test('8. a tanod cannot delete blotter entries (refused, and the entry is still there)', async () => {
+      // A blotter is a legal record: entries are voided with a reason, never deleted. Refusing
+      // with 403 (not allowed for this role) or 405 (no one can delete) are both correct.
       const res = await tanod().delete('/api/incidents/1');
-      assert.equal(res.status, 403);
+      assert.ok([403, 405].includes(res.status), `expected 403 or 405, got ${res.status}`);
+      const still = await tanod().get('/api/incidents/1');
+      assert.equal(still.status, 200);
     });
     test('9. errors never leak stack traces to the browser', async () => {
       const res = await tanod().get('/api/incidents').query({ q: "'" });

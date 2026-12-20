@@ -29,7 +29,7 @@ function entriesHtml(patrol) {
           <time class="text-sm font-semibold tabular-nums" datetime="${e.logged_at.replace(' ', 'T')}">${formatTime(e.logged_at)}</time>
           <span class="rounded px-2 py-0.5 text-xs font-semibold ${ENTRY_STYLE[e.entry_type]}">${esc(e.entry_label)}</span>
           <span class="text-xs muted">${esc(e.purok_name)} · ${esc(e.logged_by_name)}</span>
-          ${patrol.permissions.canDelete || (e.logged_by === user.id && patrol.status === 'ongoing') ? `<button type="button" class="ml-auto text-xs font-semibold text-rose-700 hover:underline dark:text-rose-400" data-delete-entry="${e.id}">Remove</button>` : ''}
+          ${patrol.permissions.canDelete || (e.logged_by === user.id && patrol.status === 'ongoing') ? `<button type="button" class="ml-auto text-xs font-medium text-slate-400 hover:text-rose-700 hover:underline dark:hover:text-rose-400" data-delete-entry="${e.id}">Remove</button>` : ''}
         </div>
         <p class="mt-1 text-sm">${esc(e.observation)}</p>
         ${e.incident_id ? `<a class="mt-1 inline-block text-xs font-semibold text-civic-700 hover:underline dark:text-civic-300" href="/incidents/${e.incident_id}">Blotter ${esc(e.blotter_no)}</a>` : ''}
@@ -76,9 +76,9 @@ async function render(patrol) {
         <div class="mt-2 flex flex-wrap items-center gap-2 text-sm muted">${statusBadge(patrol.status, capitalize(patrol.status))}<span>${esc(patrol.shift_window)}</span></div>
       </div>
       <div class="no-print flex flex-wrap gap-2">
-        ${actions}
+        ${p.canDelete ? '<button type="button" class="btn btn-ghost text-rose-700 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40" id="delete-btn">Delete shift</button>' : ''}
         ${p.canEdit ? '<button type="button" class="btn btn-secondary" id="edit-btn">Edit</button>' : ''}
-        ${p.canDelete ? '<button type="button" class="btn btn-danger" id="delete-btn">Delete</button>' : ''}
+        ${actions}
       </div>
     </div>
     <div class="mt-6 grid gap-6 lg:grid-cols-3">

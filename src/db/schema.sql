@@ -97,6 +97,8 @@ CREATE TABLE IF NOT EXISTS residents (
   contact_no   TEXT,
   email        TEXT,
   notify_ok    INTEGER NOT NULL DEFAULT 0 CHECK (notify_ok IN (0, 1)),
+  consent_at   TEXT,                         -- when they agreed to receive updates (proof of consent, RA 10173)
+  consent_by   INTEGER REFERENCES users(id), -- who recorded it
   address      TEXT,
   purok_id     INTEGER REFERENCES puroks(id),
   is_resident  INTEGER NOT NULL DEFAULT 1 CHECK (is_resident IN (0, 1)),
@@ -186,6 +188,7 @@ CREATE TABLE IF NOT EXISTS hearings (
   venue              TEXT NOT NULL DEFAULT 'Barangay Hall',
   status             TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled', 'held', 'postponed', 'no_show', 'cancelled')),
   summons_served_at  TEXT,
+  reminder_sent_at   TEXT,  -- the day-before reminder to the complainants
   notes              TEXT,
   created_by         INTEGER NOT NULL REFERENCES users(id),
   created_at         TEXT NOT NULL

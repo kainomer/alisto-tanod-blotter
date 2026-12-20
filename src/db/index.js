@@ -136,6 +136,10 @@ function migrateResidents(database) {
   const cols = database.prepare('PRAGMA table_info(residents)').all().map((c) => c.name);
   if (cols.length && !cols.includes('email')) database.exec('ALTER TABLE residents ADD COLUMN email TEXT');
   if (cols.length && !cols.includes('notify_ok')) database.exec('ALTER TABLE residents ADD COLUMN notify_ok INTEGER NOT NULL DEFAULT 0');
+  if (cols.length && !cols.includes('consent_at')) database.exec('ALTER TABLE residents ADD COLUMN consent_at TEXT');
+  if (cols.length && !cols.includes('consent_by')) database.exec('ALTER TABLE residents ADD COLUMN consent_by INTEGER REFERENCES users(id)');
+  const hearingCols = database.prepare('PRAGMA table_info(hearings)').all().map((c) => c.name);
+  if (hearingCols.length && !hearingCols.includes('reminder_sent_at')) database.exec('ALTER TABLE hearings ADD COLUMN reminder_sent_at TEXT');
 }
 
 /**

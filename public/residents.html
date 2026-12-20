@@ -20,12 +20,12 @@
     <header id="topbar" class="no-print sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-slate-200 bg-paper/90 px-4 backdrop-blur lg:hidden dark:border-night-3 dark:bg-night/90"></header>
     <main id="main" class="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8" tabindex="-1">
       <div class="flex flex-wrap items-end justify-between gap-4">
-        <div>
+        <div class="min-w-0 max-w-3xl flex-1">
           <p class="eyebrow">Complainant identity</p>
           <h1 class="page-title">Residents and IDs</h1>
-          <p class="page-sub">One record per person, linked to every blotter entry they appear in. A case waits for mediation until the complainant's valid ID is verified by the secretary or captain.</p>
+          <p class="page-sub">One record per person, linked to every blotter entry they appear in. A case waits for mediation until the complainant's ID is verified.</p>
         </div>
-        <button type="button" class="btn btn-primary" id="new-resident">Register a person</button>
+        <button type="button" class="btn btn-primary shrink-0" id="new-resident">Register a person</button>
       </div>
       <div id="status-tabs" class="mt-6 flex flex-wrap gap-2" role="group" aria-label="Filter by ID status"></div>
       <form id="filters" class="card card-body mt-4 grid gap-3 sm:grid-cols-3" role="search" aria-label="Search residents">

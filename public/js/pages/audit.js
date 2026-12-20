@@ -36,14 +36,39 @@ const pager = document.getElementById('pager');
 const entity = document.getElementById('a-entity');
 let page = 1;
 
-const LINKS = { incident: '/incidents/', patrol: '/patrols/' };
+const LINKS = { incident: '/incidents/', patrol: '/patrols/', resident: '/residents/' };
+const ENTITY_NAMES = { incident: 'Blotter entry', patrol: 'Patrol', user: 'User account', resident: 'Resident', report: 'Report', database: 'Database' };
+
+// Plain words for each recorded action, so the trail reads like a logbook.
+const ACTIONS = {
+  login: 'Logged in', logout: 'Logged out', logout_others: 'Logged out other devices', password_change: 'Changed password', register: 'Registered an account',
+  create: 'Created', update: 'Edited', delete: 'Deleted', void: 'Voided', attach: 'Added a file', 'attachment:remove': 'Removed a file',
+  log: 'Added a patrol log entry', backup: 'Backed up the database', download: 'Downloaded',
+  'hearing:create': 'Scheduled a hearing', 'kp:conciliation': 'Moved to conciliation', 'kp:extend': 'Extended the 15-day period',
+  'resident:create': 'Registered a person', 'resident:update': 'Edited a resident record', 'resident:id_upload': 'Uploaded an ID photo',
+  'resident:id_view': 'Viewed an ID photo', 'resident:id_verified': 'Verified an ID', 'resident:id_rejected': 'Rejected an ID',
+  'resident:consent_given': 'Recorded consent to updates', 'resident:consent_withdrawn': 'Recorded withdrawn consent',
+  'notify:sms_manual': 'Sent a text update', 'notify:email_manual': 'Sent an email update',
+};
+function actionLabel(action) {
+  if (ACTIONS[action]) return ACTIONS[action];
+  const [kind, rest = ''] = action.split(':');
+  const words = rest.replace(/_/g, ' ');
+  if (kind === 'status') return `Changed the status to ${words}`;
+  if (kind === 'hearing') return `Marked a hearing ${words}`;
+  if (kind === 'print') return `Printed ${words}`;
+  if (kind === 'export') return `Downloaded the report (${rest.toUpperCase()})`;
+  return action.replace(/[:_]/g, ' ');
+}
 
 function describe(row) {
+  const name = ENTITY_NAMES[row.entity] ?? row.entity;
   const target = LINKS[row.entity] && !row.action.startsWith('delete') && row.entity_id
-    ? `<a class="hover:underline" href="${LINKS[row.entity]}${row.entity_id}">${row.entity} #${row.entity_id}</a>`
-    : `${row.entity} #${row.entity_id ?? '-'}`;
+    ? `<a class="hover:underline" href="${LINKS[row.entity]}${row.entity_id}">${esc(name)} #${row.entity_id}</a>`
+    : `${esc(name)}${row.entity_id ? ` #${row.entity_id}` : ''}`;
   const extra = row.details?.blotter_no ?? row.details?.shift_code ?? row.details?.username ?? (row.details?.month ? `month ${row.details.month}` : null) ?? row.details?.name ?? row.details?.file ?? "";
-  return `${esc(row.action)} · ${target}${extra ? ` <span class="mono-ref">${esc(extra)}</span>` : ''}`;
+  return `<span class="font-semibold">${esc(actionLabel(row.action))}</span>
+    <div class="text-xs muted">${target}${extra ? ` · <span class="mono-ref">${esc(extra)}</span>` : ''}</div>`;
 }
 
 async function load() {
